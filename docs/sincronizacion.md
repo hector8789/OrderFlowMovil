@@ -2,7 +2,7 @@
 
 ## La idea central
 
-Crear un pedido sigue el mismo camino con o sin red: **primero se guarda en el teléfono y después se intenta enviar**. No hay un "modo offline" aparte que pueda fallar de otra manera.
+Crear un pedido o registrar un movimiento de inventario sigue el mismo camino con o sin red: **primero se guarda en el teléfono y después se intenta enviar**. No hay un "modo offline" aparte que pueda fallar de otra manera.
 
 ```mermaid
 sequenceDiagram
@@ -29,12 +29,12 @@ sequenceDiagram
     end
 ```
 
-## Estados de un pedido en el teléfono
+## Estados de una operación en el teléfono
 
 | Estado | Significado | Cómo sale |
 | --- | --- | --- |
-| `pending` | Espera envío. Aparta sus piezas en el catálogo local. | Se envía solo |
-| `conflict` | El stock o el precio cambiaron. En el servidor no se creó nada. | El vendedor acepta los cambios o lo descarta |
+| `pending` | Espera envío. Su efecto ya se ve en las existencias del catálogo local. | Se envía solo |
+| `conflict` | Los datos cambiaron. En el servidor no se escribió nada. | El vendedor acepta los cambios o lo descarta |
 | `failed` | El servidor lo rechazó, o falló 5 veces con error interno. | El vendedor reintenta o lo descarta |
 
 ## Qué pasa en cada falla
@@ -47,7 +47,7 @@ sequenceDiagram
 | La app se cierra a mitad del envío | Igual que el caso anterior: el pedido sigue `pending` en SQLite. |
 | La sesión expiró | La cola se conserva y la app pide entrar de nuevo. |
 | Entra otro vendedor en el mismo teléfono | Cada pedido pertenece a quien lo capturó. Nunca se envía con el token de otra persona. |
-| Un pedido tiene conflicto | No detiene a los demás. |
+| Una operación tiene conflicto | No detiene a las demás. |
 | La descarga del catálogo se corta | Se conserva completo el catálogo anterior: el nuevo se escribe de una sola vez al final. |
 
 ## Cómo se evita la sobreventa
@@ -62,7 +62,17 @@ En el servidor, dentro de una transacción (`server/src/application/orders.ts`):
 
 Como última barrera, la tabla tiene `CHECK (stock >= 0)`.
 
-En el teléfono, el stock visible es `stock en caché − piezas en pedidos pendientes`. Es un cálculo, no una modificación de la caché: al descartar un pedido no hay nada que revertir.
+En el teléfono, el stock visible es el de la caché más el efecto de las operaciones pendientes, aplicadas en orden. Es un cálculo, no una modificación de la caché: al descartar una operación no hay nada que revertir.
+
+## Inventario: sumar no es lo mismo que contar
+
+| Movimiento | Qué envía el teléfono | Cuándo hay conflicto |
+| --- | --- | --- |
+| Entrada | Piezas que se suman | Nunca |
+| Merma | Piezas que se restan | Si quedan menos piezas que la merma |
+| Conteo | Total contado y existencia que veía el vendedor | Si la existencia ya no es la que veía |
+
+Entradas y mermas dan el mismo resultado en cualquier orden, así que se aplican sin preguntar. Un conteo reemplaza el valor: si Ana contó 8 cuando el sistema decía 5, y mientras tanto Luis vendió 2, guardar 8 sin avisar podría borrar esa venta. El servidor compara la existencia esperada con la actual y, si no coinciden, Ana decide.
 
 ## Decisiones y sus costos
 

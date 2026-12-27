@@ -1,12 +1,16 @@
 # B2B OrderFlow
 
-App móvil para vendedores que levantan pedidos en bodegas, sótanos y carreteras sin señal. El pedido se guarda en el teléfono, se envía solo al volver la conexión y nunca vende piezas que ya no existen.
+App móvil para vendedores que levantan pedidos y actualizan inventario en bodegas, sótanos y carreteras sin señal. Cada cambio se guarda en el teléfono, se envía solo al volver la conexión y nunca vende piezas que ya no existen.
 
 **React Native (Expo) · TypeScript estricto · Apollo Client 4 · SQLite · Node.js · Apollo Server 6 · Prisma · PostgreSQL**
 
 | Pedido sin conexión | Stock apartado en el teléfono | Conflicto al sincronizar |
 | --- | --- | --- |
 | ![Pedido por enviar](docs/img/offline.png) | ![Catálogo sin conexión](docs/img/reserva.png) | ![Conflicto de stock](docs/img/conflicto.png) |
+
+| Escáner | Conteo que chocó con una venta |
+| --- | --- |
+| ![Escáner](docs/img/escaner.png) | ![Conflicto de conteo](docs/img/conteo.png) |
 
 ## El problema
 
@@ -17,6 +21,7 @@ Dos vendedores sin señal prometen las últimas piezas del mismo producto. Una a
 - **Cola durable.** Cada pedido se escribe en SQLite antes de tocar la red. Sobrevive a cerrar la app.
 - **Envío idempotente.** El teléfono genera el id del pedido. Reintentar devuelve el original.
 - **Transacción con bloqueo de filas.** Con 20 pedidos simultáneos sobre 10 piezas se aceptan exactamente 10.
+- **Inventario con la misma garantía.** Entradas, mermas y conteos usan la misma cola. Un conteo viejo no borra las ventas hechas entretanto.
 - **Conflictos explícitos.** Si cambió el stock o el precio, el vendedor ve qué cambió y decide.
 
 ## Estado
@@ -28,8 +33,8 @@ Dos vendedores sin señal prometen las últimas piezas del mismo producto. Una a
 | Cola offline, sincronización y resolución de conflictos | Listo |
 | Caché de Apollo persistente y detección de red | Listo |
 | JWT y roles (vendedor, administrador) | Listo |
-| Actualizar inventario sin conexión | Pendiente |
-| Escáner de código de barras y QR | Pendiente (los productos ya tienen EAN-13) |
+| Actualizar inventario sin conexión: entradas, mermas y conteos | Listo |
+| Escáner de código de barras y QR, también sin conexión | Listo |
 | Notificaciones push | Pendiente |
 | Aprobación de pedidos y reportes | Pendiente (los estados ya existen) |
 | Imágenes de producto | Pendiente |
@@ -123,11 +128,21 @@ Con un solo teléfono, usa el navegador (`w`) como segundo vendedor. Para repeti
 
 > El simulador de iOS no tiene modo avión. Detén el servidor con `Ctrl+C`, o usa el emulador de Android.
 
+### Escáner e inventario
+
+Abre [docs/img/codigos.png](docs/img/codigos.png) en tu computadora y escanéalo desde el teléfono: son productos del catálogo de demostración. También funciona un QR que contenga el SKU o el código. Desde el escáner, o tocando un producto del catálogo, se registran entradas, mermas y conteos.
+
+Para ver un conflicto de conteo:
+
+1. Pon a Ana en modo avión y registra un conteo de 8 cafés solubles. El sistema decía 5.
+2. Con Luis conectado, vende 2.
+3. Reconecta a Ana. La app le avisa que la existencia ahora es 3 y le pide confirmar su conteo.
+
 ## Pruebas
 
 ```bash
-cd server && npm test    # 23, contra PostgreSQL real
-cd mobile && npm test    # 21, contra SQLite real
+cd server && npm test    # 30, contra PostgreSQL real
+cd mobile && npm test    # 36, contra SQLite real
 ```
 
 Cubren la concurrencia, la idempotencia, la respuesta perdida, el reinicio de la app, los conflictos y la separación entre vendedores.
@@ -142,12 +157,13 @@ Cubren la concurrencia, la idempotencia, la respuesta perdida, el reinicio de la
 ## Checklist para el video demo (3 minutos)
 
 - [ ] **0:00–0:20** El problema, con dos teléfonos en pantalla.
-- [ ] **0:20–0:45** Con conexión: buscar, filtrar por categoría y enviar un pedido. Mostrar el folio.
+- [ ] **0:20–0:45** Con conexión: escanear dos productos y enviar un pedido. Mostrar el folio.
 - [ ] **0:45–1:25** Modo avión en ambos. Ana y Luis piden 4 cafés solubles; solo hay 5. Mostrar "Por enviar" y el stock apartado.
 - [ ] **1:25–1:45** Cerrar la app por completo y reabrirla sin red. El pedido sigue ahí.
 - [ ] **1:45–2:05** Ana recupera la conexión. Su pedido se envía solo.
 - [ ] **2:05–2:35** Luis recupera la conexión. Aparece el conflicto y acepta los cambios.
-- [ ] **2:35–2:50** `npm test` en el servidor: 20 pedidos simultáneos, 10 piezas, 10 aceptados.
-- [ ] **2:50–3:00** El diagrama de arquitectura y el enlace al repositorio.
+- [ ] **2:35–2:45** Escanear un producto y registrar una entrada de inventario.
+- [ ] **2:45–2:55** `npm test` en el servidor: 20 pedidos simultáneos, 10 piezas, 10 aceptados.
+- [ ] **2:55–3:00** El diagrama de arquitectura y el enlace al repositorio.
 
-Antes de grabar: ejecuta `npm run db:seed`, desactiva las notificaciones y sube el brillo.
+Antes de grabar: ejecuta `npm run db:seed`, abre `docs/img/codigos.png` en otra pantalla, desactiva las notificaciones y sube el brillo.
