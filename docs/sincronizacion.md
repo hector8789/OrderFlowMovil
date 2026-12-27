@@ -81,3 +81,14 @@ Entradas y mermas dan el mismo resultado en cualquier orden, así que se aplican
 - **El catálogo se descarga completo.** Permite buscar sin señal con los mismos resultados. Funciona bien con miles de productos; con decenas de miles convendría descargar solo lo que cambió.
 - **El conflicto lo decide una persona.** Reducir un pedido en silencio cambiaría un acuerdo entre el vendedor y su cliente.
 - **La fórmula de totales está en los dos lados.** El vendedor necesita el total sin red. Ambas copias tienen las mismas pruebas, y el servidor siempre recalcula.
+
+## Avisos push
+
+El servidor aplica la misma idea que el teléfono: **primero se guarda y después se envía**.
+
+1. Al aprobar un pedido o cruzar el límite de inventario, el aviso se inserta en `Notification` dentro de la misma transacción. Si la transacción se revierte, no hay aviso falso; si el servidor se cae después, el aviso no se pierde.
+2. Una tarea toma los avisos pendientes cada 5 segundos. `FOR UPDATE SKIP LOCKED` permite tener varios servidores sin enviar dos veces el mismo.
+3. Si Expo no responde, se reintenta tras 1, 2, 4, 8 y 16 minutos. Al sexto intento fallido se abandona.
+4. Quince minutos después se revisan los comprobantes. Los teléfonos que desinstalaron la app se borran.
+
+El aviso de poco inventario se envía solo al cruzar el límite, no en cada venta posterior. Un teléfono recibe únicamente los avisos de quien tiene la sesión abierta. Si alguien cierra sesión sin red, el servidor no se entera hasta que otra persona entre en ese teléfono.

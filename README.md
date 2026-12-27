@@ -35,8 +35,9 @@ Dos vendedores sin señal prometen las últimas piezas del mismo producto. Una a
 | JWT y roles (vendedor, administrador) | Listo |
 | Actualizar inventario sin conexión: entradas, mermas y conteos | Listo |
 | Escáner de código de barras y QR, también sin conexión | Listo |
-| Notificaciones push | Pendiente |
-| Aprobación de pedidos y reportes | Pendiente (los estados ya existen) |
+| Avisos push al revisar un pedido o quedar poco inventario | Listo; requiere tus credenciales de Expo |
+| Aprobar y rechazar pedidos | Listo en la API; falta la pantalla |
+| Reportes | Pendiente |
 | Imágenes de producto | Pendiente |
 
 ## Arquitectura
@@ -63,12 +64,14 @@ server/src/
   domain/        Reglas puras: totales, conflictos, errores
   application/   Casos de uso y transacciones
   persistence/   Prisma y SQL
+  infrastructure/ Envío a Expo y tareas periódicas
   graphql/       Esquema, resolvers y contexto
 mobile/src/
   domain/        Totales, disponibilidad, ajuste de pedidos
   storage/       SQLite: cola y clave-valor
   sync/          Motor de envío y coordinador
   apollo/        Cliente, caché persistente y llamadas
+  notifications/ Permiso, registro del teléfono y apertura de avisos
   state/         Sesión, carrito y acciones
   app/, ui/      Pantallas y componentes
 ```
@@ -111,6 +114,7 @@ Cuentas de demostración (contraseña `demo1234`): `ana@orderflow.demo`, `luis@o
 | `JWT_SECRET` | server | Firma de sesiones, mínimo 32 caracteres |
 | `JWT_EXPIRES_IN` | server | Vigencia de la sesión (`7d`) |
 | `PORT` | server | Puerto (`4000`) |
+| `EXPO_ACCESS_TOKEN` | server | Opcional. Solo con la seguridad reforzada de push de Expo |
 | `EXPO_PUBLIC_API_URL` | mobile | Opcional. En desarrollo se detecta la IP de tu computadora |
 
 ## Probar el modo sin conexión
@@ -138,11 +142,41 @@ Para ver un conflicto de conteo:
 2. Con Luis conectado, vende 2.
 3. Reconecta a Ana. La app le avisa que la existencia ahora es 3 y le pide confirmar su conteo.
 
+### Notificaciones push
+
+El vendedor recibe un aviso cuando se aprueba o rechaza su pedido. Todo el equipo recibe uno cuando un producto baja a 10 piezas o menos (`lowStockThreshold`).
+
+Los avisos necesitan una cuenta de Expo y una compilación propia; Expo Go para Android no los recibe. Una sola vez:
+
+```bash
+cd mobile
+npx eas-cli@latest login
+npx eas-cli@latest init              # escribe el projectId en app.json
+```
+
+- **Android:** crea un proyecto en Firebase, guarda `google-services.json` en `mobile/`, agrega `"googleServicesFile": "./google-services.json"` en la sección `android` de `app.json` y sube la clave de FCM V1 con `npx eas-cli@latest credentials`.
+- **iOS:** necesitas una cuenta de pago de Apple Developer. `npx eas-cli@latest credentials` genera la clave de APNs.
+
+Después instala la app con `npx expo run:android` o `npx expo run:ios`, entra como Ana, abre **Pedidos** y toca **Activar avisos**.
+
+Para aprobar un pedido mientras no existe el panel, abre http://localhost:4000 y ejecuta:
+
+```graphql
+mutation { login(email: "admin@orderflow.demo", password: "demo1234") { token } }
+```
+
+Agrega el encabezado `Authorization: Bearer <token>` y luego:
+
+```graphql
+query { orders { nodes { id number status } } }
+mutation { reviewOrder(id: "<id>", decision: APPROVE) { status } }
+```
+
 ## Pruebas
 
 ```bash
-cd server && npm test    # 30, contra PostgreSQL real
-cd mobile && npm test    # 36, contra SQLite real
+cd server && npm test    # 40, contra PostgreSQL real
+cd mobile && npm test    # 39, contra SQLite real
 ```
 
 Cubren la concurrencia, la idempotencia, la respuesta perdida, el reinicio de la app, los conflictos y la separación entre vendedores.
