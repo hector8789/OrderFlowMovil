@@ -51,9 +51,9 @@ export function createImageService(prisma: PrismaClient, storage: ImageStorage) 
       // El nombre depende del contenido: una foto nueva tiene otra URL y las cachés nunca muestran la anterior.
       const hash = createHash('sha256').update(image).digest('hex').slice(0, 16);
       const key = `${productId}-${hash}.webp`;
+      await storage.save(key, image);
       if (key === product.imageKey) return product;
 
-      await storage.save(key, image);
       const updated = await catalog.setImage(productId, key);
       if (product.imageKey) {
         await storage.remove(product.imageKey).catch((error: unknown) => {

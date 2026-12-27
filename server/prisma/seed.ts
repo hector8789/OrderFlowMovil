@@ -1,5 +1,9 @@
+import { readFile } from 'node:fs/promises';
+import { createImageService } from '../src/application/images.ts';
 import { hashPassword } from '../src/application/passwords.ts';
 import { env } from '../src/env.ts';
+import type { User } from '../src/domain/models.ts';
+import { createImageStorage } from '../src/infrastructure/image-storage.ts';
 import { createPrisma } from '../src/persistence/prisma.ts';
 
 const DEMO_PASSWORD = 'demo1234';
@@ -84,14 +88,19 @@ function ean13(sequence: number): string {
 }
 
 const prisma = createPrisma(env.DATABASE_URL);
+const images = createImageService(prisma, createImageStorage(env));
 
+let admin: User | undefined;
 for (const user of USERS) {
   const data = { ...user, passwordHash: await hashPassword(DEMO_PASSWORD) };
-  await prisma.user.upsert({ where: { email: user.email }, create: data, update: data });
+  const saved = await prisma.user.upsert({ where: { email: user.email }, create: data, update: data });
+  if (saved.role === 'ADMIN') admin = saved;
 }
 for (const [name, taxId] of CUSTOMERS) {
   await prisma.customer.upsert({ where: { taxId }, create: { name, taxId }, update: { name } });
 }
+if (!admin) throw new Error('Falta la cuenta de administrador');
+
 let sequence = 0;
 for (const [categoryName, products] of Object.entries(CATALOG)) {
   const category = await prisma.category.upsert({
@@ -103,7 +112,10 @@ for (const [categoryName, products] of Object.entries(CATALOG)) {
     sequence += 1;
     const sku = `OF-${String(sequence).padStart(4, '0')}`;
     const data = { sku, barcode: ean13(sequence), name, priceCents, taxRateBps, stock, active: true, categoryId: category.id };
-    await prisma.product.upsert({ where: { sku }, create: data, update: data });
+    const product = await prisma.product.upsert({ where: { sku }, create: data, update: data });
+    // Ilustraciones propias. Pasan por el mismo proceso que una foto subida desde la app.
+    const picture = await readFile(new URL(`images/${sku}.webp`, import.meta.url));
+    await images.setProductImage(admin, product.id, picture);
   }
 }
 await prisma.$disconnect();
