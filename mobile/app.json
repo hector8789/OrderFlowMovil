@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "OrderFlow",
+    "slug": "orderflow",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "orderflow",
+    "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "com.orderflow.mobile", "supportsTablet": true },
+    "android": { "package": "com.orderflow.mobile" },
+    "web": { "output": "single" },
+    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store"],
+    "experiments": { "typedRoutes": true }
+  }
+}
