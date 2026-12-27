@@ -13,6 +13,7 @@ mobile/.expo/
 mobile/expo-env.d.ts
 mobile/ios/
 mobile/android/
+mobile/google-services.json
 
 # Fotos en modo local
 server/uploads/
