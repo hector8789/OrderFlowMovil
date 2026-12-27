@@ -7,7 +7,7 @@ export interface SyncState {
 }
 
 export interface SyncTasks {
-  /** Envía la cola de pedidos. */
+  /** Envía la cola de operaciones. */
   drain(signal: AbortSignal): Promise<DrainResult>;
   /** Descarga catálogo, clientes y pedidos. */
   refresh(signal: AbortSignal): Promise<DrainResult>;
@@ -25,7 +25,7 @@ export function retryDelay(failures: number, random: () => number = Math.random)
 /**
  * Única puerta de salida a la red. Ejecuta un ciclo a la vez, siempre primero
  * enviar y luego descargar: así una respuesta vieja del catálogo no pisa el
- * stock que devolvió un pedido recién creado.
+ * stock que devolvió una operación recién enviada.
  */
 export class SyncCoordinator implements ReadableStore<SyncState> {
   private readonly state = createStore<SyncState>({ online: true, phase: 'idle' });

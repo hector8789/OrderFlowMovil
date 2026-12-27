@@ -5,9 +5,16 @@ import { ProductsQuery } from '@/graphql/operations';
 import type { Session } from '@/session/session';
 import { createKvStore } from '@/storage/kv-store';
 import type { SqlDatabase } from '@/storage/sql-database';
-import { draft } from '@/testing/fixtures';
+import { draft, movement } from '@/testing/fixtures';
 import { openTestDatabase } from '@/testing/node-sqlite';
 import { createAppServices, type AppServices } from '../app-services';
+
+interface FakeInput {
+  id: string;
+  items?: Array<{ quantity: number }>;
+  quantity?: number;
+  expectedStock?: number;
+}
 
 /**
  * Recorre el camino completo de la app (cola, Apollo y caché reales) contra un
@@ -24,7 +31,7 @@ class FakeServer {
     if (!this.reachable) throw new TypeError('Network request failed');
     const { operationName, variables } = JSON.parse(String(init?.body)) as {
       operationName: string;
-      variables: { input: { id: string; items: Array<{ quantity: number }> } };
+      variables: { input: FakeInput };
     };
     this.tokens.add(new Headers(init?.headers).get('authorization') ?? '');
     const data = this.resolve(operationName, variables);
@@ -50,7 +57,7 @@ class FakeServer {
     };
   }
 
-  private resolve(operation: string, { input }: { input: { id: string; items: Array<{ quantity: number }> } }) {
+  private resolve(operation: string, { input }: { input: FakeInput }) {
     const pageInfo = { __typename: 'PageInfo', hasNextPage: false, endCursor: null };
     switch (operation) {
       case 'Products':
@@ -62,7 +69,7 @@ class FakeServer {
           orders: { __typename: 'OrderConnection', nodes: [...this.orders].map(([id, q]) => this.order(id, q)), pageInfo },
         };
       case 'CreateOrder': {
-        const quantity = input.items[0]?.quantity ?? 0;
+        const quantity = input.items?.[0]?.quantity ?? 0;
         if (!this.orders.has(input.id)) {
           if (this.stock < quantity) {
             const issue = { __typename: 'OrderIssue', reason: 'INSUFFICIENT_STOCK', product: this.product() };
@@ -72,6 +79,15 @@ class FakeServer {
           this.orders.set(input.id, quantity);
         }
         return { createOrder: { __typename: 'OrderPlaced', order: this.order(input.id, quantity) } };
+      }
+      case 'RecordStockMovement': {
+        const conflict = input.expectedStock !== this.stock;
+        if (!conflict) this.stock = input.quantity ?? 0;
+        return {
+          recordStockMovement: conflict
+            ? { __typename: 'StockMovementConflict', reason: 'STOCK_CHANGED', product: this.product() }
+            : { __typename: 'StockMovementRecorded', product: this.product() },
+        };
       }
       default:
         throw new Error(`Operación no simulada: ${operation}`);
@@ -116,7 +132,10 @@ beforeEach(async () => {
   app = await startApp(db, server);
   await settled(app.services);
 });
-afterEach(() => app.services.sync.stop());
+afterEach(async () => {
+  app.services.sync.stop();
+  await app.cache.flush();
+});
 
 test('pedido sin conexión: se guarda, sobrevive al reinicio y se envía al volver la red', async () => {
   app.services.sync.setOnline(false);
@@ -161,10 +180,29 @@ test('otro vendedor se llevó el stock: se resuelve aceptando lo disponible', as
   await settled(app.services);
 
   const [entry] = app.services.outbox.get();
-  expect(entry).toMatchObject({ status: 'conflict', issues: [{ availableQuantity: 1 }] });
-  await app.services.acceptConflict(entry!);
+  expect(entry).toMatchObject({ status: 'conflict', conflict: [{ availableQuantity: 1 }] });
+  if (entry?.kind !== 'createOrder') throw new Error('Se esperaba un pedido');
+  await app.services.acceptOrderChanges(entry);
   await settled(app.services);
   expect(app.services.outbox.get()).toEqual([]);
   expect(server.orders).toEqual(new Map([['a', 1]]));
   expect(server.stock).toBe(0);
+});
+
+test('un conteo sin conexión no borra lo que otro vendió: pide confirmar', async () => {
+  app.services.sync.setOnline(false);
+  const { id: _, ...count } = movement('COUNT', 9, 10);
+  await app.services.recordMovement(count);
+  server.stock = 6;
+  app.services.sync.setOnline(true);
+  await settled(app.services);
+
+  const [entry] = app.services.outbox.get();
+  expect(entry).toMatchObject({ status: 'conflict', conflict: { reason: 'STOCK_CHANGED', currentStock: 6 } });
+  expect(server.stock).toBe(6);
+  if (entry?.kind !== 'recordMovement') throw new Error('Se esperaba un movimiento');
+  await app.services.acceptMovementChanges(entry);
+  await settled(app.services);
+  expect(app.services.outbox.get()).toEqual([]);
+  expect(cachedStock(app.services)).toBe(9);
 });

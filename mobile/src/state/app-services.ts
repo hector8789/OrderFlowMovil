@@ -2,9 +2,10 @@ import type { ApolloClient } from '@apollo/client';
 import type { SalesApi } from '@/apollo/sales-api';
 import type { PersistentCache } from '@/apollo/persistent-cache';
 import { acceptServerTerms, type OrderDraft } from '@/domain/order-draft';
+import { acceptCurrentStock, type MovementDraft } from '@/domain/stock-movement';
 import type { Session, SessionStorage } from '@/session/session';
 import type { KvStore } from '@/storage/kv-store';
-import { OutboxStore, type OutboxEntry } from '@/storage/outbox-store';
+import { OutboxStore, type MovementEntry, type OrderEntry, type OutboxEntry } from '@/storage/outbox-store';
 import { prepareDatabase, type SqlDatabase } from '@/storage/sql-database';
 import { SyncCoordinator } from '@/sync/sync-coordinator';
 import { drainOutbox } from '@/sync/sync-engine';
@@ -38,7 +39,7 @@ export async function createAppServices({ db, kv, cache, client, api, sessionSto
     if (outbox.get().some(({ id }) => id === cart.get().draftId)) await cart.clear();
     session.set(next);
     sync.start({
-      drain: (signal) => drainOutbox(outbox, (draft, s) => api.sendOrder(next, draft, s), signal),
+      drain: (signal) => drainOutbox(outbox, (operation, s) => api.send(next, operation, s), signal),
       refresh: (signal) => api.refresh(next, signal),
     });
   }
@@ -59,7 +60,7 @@ export async function createAppServices({ db, kv, cache, client, api, sessionSto
       await openSession(next);
     },
 
-    /** Los pedidos sin enviar se quedan en SQLite hasta que su dueño vuelva a entrar. */
+    /** Lo que falta enviar se queda en SQLite hasta que su dueño vuelva a entrar. */
     async signOut(): Promise<void> {
       sync.stop();
       await sessionStorage.clear();
@@ -75,20 +76,32 @@ export async function createAppServices({ db, kv, cache, client, api, sessionSto
      * luego se intenta enviar. Cuando esto termina, el pedido ya no se pierde.
      */
     async placeOrder(draft: OrderDraft): Promise<void> {
-      await outbox.add(draft);
+      await outbox.add({ kind: 'createOrder', payload: draft });
       await cart.clear();
       sync.request();
     },
 
-    async acceptConflict(entry: OutboxEntry): Promise<void> {
-      const adjusted = acceptServerTerms(entry.draft, entry.issues);
+    async recordMovement(draft: Omit<MovementDraft, 'id'>): Promise<void> {
+      await outbox.add({ kind: 'recordMovement', payload: { ...draft, id: newId() } });
+      sync.request();
+    },
+
+    async acceptOrderChanges(entry: OrderEntry): Promise<void> {
+      const adjusted = acceptServerTerms(entry.payload, entry.conflict ?? []);
       if (adjusted.items.length === 0) throw new Error('No queda ningún producto disponible en este pedido');
-      await outbox.requeue(adjusted);
+      await outbox.requeue({ kind: 'createOrder', payload: adjusted });
+      sync.request();
+    },
+
+    async acceptMovementChanges(entry: MovementEntry): Promise<void> {
+      const adjusted = entry.conflict && acceptCurrentStock(entry.payload, entry.conflict);
+      if (!adjusted) throw new Error('Ya no hay piezas que dar de baja');
+      await outbox.requeue({ kind: 'recordMovement', payload: adjusted });
       sync.request();
     },
 
     async retry(entry: OutboxEntry): Promise<void> {
-      await outbox.requeue(entry.draft);
+      await outbox.requeue(entry);
       sync.request();
     },
 

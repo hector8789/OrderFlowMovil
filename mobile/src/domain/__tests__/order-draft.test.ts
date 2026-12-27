@@ -1,5 +1,4 @@
 import { draft } from '@/testing/fixtures';
-import { availableStock, reservedQuantities } from '../availability';
 import { acceptServerTerms, type OrderIssue } from '../order-draft';
 
 const water = { productId: 'water', name: 'Agua', quantity: 2, unitPriceCents: 500, taxRateBps: 0 };
@@ -31,11 +30,4 @@ describe('acceptServerTerms', () => {
   test('quita lo que ya no se puede surtir', () => {
     expect(acceptServerTerms(original, [issue({ availableQuantity: 0 })]).items).toEqual([water]);
   });
-});
-
-test('los pedidos sin enviar apartan existencias en el teléfono', () => {
-  const reserved = reservedQuantities([draft('a'), draft('b')]);
-  expect(availableStock({ id: 'coffee', stock: 10 }, reserved)).toBe(2);
-  expect(availableStock({ id: 'coffee', stock: 5 }, reserved)).toBe(0);
-  expect(availableStock({ id: 'water', stock: 5 }, reserved)).toBe(5);
 });

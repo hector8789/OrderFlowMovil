@@ -21,6 +21,7 @@ type Documents = {
     "\n  query Customers {\n    customers {\n      id\n      name\n      taxId\n    }\n  }\n": typeof types.CustomersDocument,
     "\n  query Orders($first: Int!) {\n    orders(first: $first) {\n      nodes {\n        ...OrderFields\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.OrdersDocument,
     "\n  mutation CreateOrder($input: CreateOrderInput!) {\n    createOrder(input: $input) {\n      __typename\n      ... on OrderPlaced {\n        order {\n          ...OrderFields\n        }\n      }\n      ... on OrderConflict {\n        issues {\n          reason\n          product {\n            ...ProductFields\n          }\n        }\n      }\n    }\n  }\n": typeof types.CreateOrderDocument,
+    "\n  mutation RecordStockMovement($input: RecordStockMovementInput!) {\n    recordStockMovement(input: $input) {\n      __typename\n      ... on StockMovementRecorded {\n        product {\n          ...ProductFields\n        }\n      }\n      ... on StockMovementConflict {\n        reason\n        product {\n          ...ProductFields\n        }\n      }\n    }\n  }\n": typeof types.RecordStockMovementDocument,
 };
 const documents: Documents = {
     "\n  mutation Login($email: String!, $password: String!) {\n    login(email: $email, password: $password) {\n      token\n      user {\n        id\n        name\n        email\n        role\n      }\n    }\n  }\n": types.LoginDocument,
@@ -30,6 +31,7 @@ const documents: Documents = {
     "\n  query Customers {\n    customers {\n      id\n      name\n      taxId\n    }\n  }\n": types.CustomersDocument,
     "\n  query Orders($first: Int!) {\n    orders(first: $first) {\n      nodes {\n        ...OrderFields\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": types.OrdersDocument,
     "\n  mutation CreateOrder($input: CreateOrderInput!) {\n    createOrder(input: $input) {\n      __typename\n      ... on OrderPlaced {\n        order {\n          ...OrderFields\n        }\n      }\n      ... on OrderConflict {\n        issues {\n          reason\n          product {\n            ...ProductFields\n          }\n        }\n      }\n    }\n  }\n": types.CreateOrderDocument,
+    "\n  mutation RecordStockMovement($input: RecordStockMovementInput!) {\n    recordStockMovement(input: $input) {\n      __typename\n      ... on StockMovementRecorded {\n        product {\n          ...ProductFields\n        }\n      }\n      ... on StockMovementConflict {\n        reason\n        product {\n          ...ProductFields\n        }\n      }\n    }\n  }\n": types.RecordStockMovementDocument,
 };
 
 /**
@@ -74,6 +76,10 @@ export function graphql(source: "\n  query Orders($first: Int!) {\n    orders(fi
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation CreateOrder($input: CreateOrderInput!) {\n    createOrder(input: $input) {\n      __typename\n      ... on OrderPlaced {\n        order {\n          ...OrderFields\n        }\n      }\n      ... on OrderConflict {\n        issues {\n          reason\n          product {\n            ...ProductFields\n          }\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation CreateOrder($input: CreateOrderInput!) {\n    createOrder(input: $input) {\n      __typename\n      ... on OrderPlaced {\n        order {\n          ...OrderFields\n        }\n      }\n      ... on OrderConflict {\n        issues {\n          reason\n          product {\n            ...ProductFields\n          }\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RecordStockMovement($input: RecordStockMovementInput!) {\n    recordStockMovement(input: $input) {\n      __typename\n      ... on StockMovementRecorded {\n        product {\n          ...ProductFields\n        }\n      }\n      ... on StockMovementConflict {\n        reason\n        product {\n          ...ProductFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation RecordStockMovement($input: RecordStockMovementInput!) {\n    recordStockMovement(input: $input) {\n      __typename\n      ... on StockMovementRecorded {\n        product {\n          ...ProductFields\n        }\n      }\n      ... on StockMovementConflict {\n        reason\n        product {\n          ...ProductFields\n        }\n      }\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

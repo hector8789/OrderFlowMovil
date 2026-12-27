@@ -1,7 +1,7 @@
 import { useQuery } from '@apollo/client/react';
 import { useMemo } from 'react';
 import { CATALOG_PAGE, ORDERS_PAGE } from '@/apollo/sales-api';
-import { availableStock, reservedQuantities } from '@/domain/availability';
+import { availableStock, pendingStockEffects } from '@/domain/availability';
 import type { DraftItem } from '@/domain/order-draft';
 import { CustomersQuery, OrdersQuery, ProductsQuery } from '@/graphql/operations';
 import type { ProductFieldsFragment } from '@/graphql/generated/graphql';
@@ -12,7 +12,7 @@ import { useStore } from './store';
 const fromCache = { fetchPolicy: 'cache-only' } as const;
 
 export interface CatalogProduct extends ProductFieldsFragment {
-  /** Existencia menos lo comprometido en pedidos sin enviar. */
+  /** Existencia del servidor más lo que falta enviar. */
   available: number;
 }
 
@@ -21,8 +21,8 @@ export function useCatalog(): CatalogProduct[] | undefined {
   const entries = useStore(useServices().outbox);
   const { data } = useQuery(ProductsQuery, { ...fromCache, variables: CATALOG_PAGE });
   return useMemo(() => {
-    const reserved = reservedQuantities(entries.filter((e) => e.status === 'pending').map((e) => e.draft));
-    return data?.products.nodes.map((product) => ({ ...product, available: availableStock(product, reserved) }));
+    const effects = pendingStockEffects(entries.filter(({ status }) => status === 'pending'));
+    return data?.products.nodes.map((product) => ({ ...product, available: availableStock(product, effects) }));
   }, [data, entries]);
 }
 

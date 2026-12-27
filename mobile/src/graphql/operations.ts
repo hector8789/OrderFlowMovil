@@ -112,3 +112,22 @@ export const CreateOrderMutation = graphql(`
     }
   }
 `);
+
+export const RecordStockMovementMutation = graphql(`
+  mutation RecordStockMovement($input: RecordStockMovementInput!) {
+    recordStockMovement(input: $input) {
+      __typename
+      ... on StockMovementRecorded {
+        product {
+          ...ProductFields
+        }
+      }
+      ... on StockMovementConflict {
+        reason
+        product {
+          ...ProductFields
+        }
+      }
+    }
+  }
+`);

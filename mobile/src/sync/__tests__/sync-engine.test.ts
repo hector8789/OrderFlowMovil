@@ -1,8 +1,8 @@
 import { OutboxStore } from '@/storage/outbox-store';
 import { prepareDatabase, type SqlDatabase } from '@/storage/sql-database';
-import { draft } from '@/testing/fixtures';
+import { movement, orderOperation } from '@/testing/fixtures';
 import { openTestDatabase } from '@/testing/node-sqlite';
-import { drainOutbox, MAX_SERVER_ERRORS, type SendOutcome } from '../sync-engine';
+import { drainOutbox, MAX_SERVER_ERRORS, type SendOperation, type SendOutcome } from '../sync-engine';
 
 let db: SqlDatabase;
 let outbox: OutboxStore;
@@ -14,14 +14,14 @@ async function openOutbox(userId: string): Promise<OutboxStore> {
   return store;
 }
 
-/** Responde según el id del pedido y registra el orden de envío. */
-function fakeServer(outcomes: Record<string, SendOutcome>) {
+/** Responde según el id de la operación y registra el orden de envío. */
+function fakeServer(outcomes: Record<string, SendOutcome>): { sent: string[]; send: SendOperation } {
   const sent: string[] = [];
   return {
     sent,
-    send: async ({ id }: { id: string }): Promise<SendOutcome> => {
-      sent.push(id);
-      return outcomes[id] ?? { kind: 'placed' };
+    send: async ({ payload }) => {
+      sent.push(payload.id);
+      return outcomes[payload.id] ?? { kind: 'accepted' };
     },
   };
 }
@@ -30,7 +30,7 @@ beforeEach(async () => {
   db = openTestDatabase();
   await prepareDatabase(db);
   outbox = await openOutbox('ana');
-  for (const id of ['a', 'b', 'c']) await outbox.add(draft(id));
+  for (const id of ['a', 'b', 'c']) await outbox.add(orderOperation(id));
 });
 
 const statuses = () => outbox.get().map(({ id, status }) => [id, status]);
@@ -51,10 +51,10 @@ test('sin red se detiene y conserva todo lo que falta', async () => {
 
 test('un conflicto espera al vendedor sin bloquear a los demás, y no se reenvía solo', async () => {
   const issues = [{ productId: 'coffee', reason: 'INSUFFICIENT_STOCK', availableQuantity: 1, unitPriceCents: 1000, taxRateBps: 1600 }] as const;
-  const server = fakeServer({ a: { kind: 'conflict', issues: [...issues] } });
+  const server = fakeServer({ a: { kind: 'conflict', conflict: [...issues] } });
   expect(await drainOutbox(outbox, server.send, signal)).toBe('done');
   expect(statuses()).toEqual([['a', 'conflict']]);
-  expect(outbox.get()[0]?.issues).toEqual(issues);
+  expect(outbox.get()[0]?.conflict).toEqual(issues);
 
   await drainOutbox(outbox, server.send, signal);
   expect(server.sent).toEqual(['a', 'b', 'c']);
@@ -76,7 +76,11 @@ test('con la sesión expirada no pierde ni marca nada', async () => {
   expect(statuses()).toEqual([['a', 'pending'], ['b', 'pending'], ['c', 'pending']]);
 });
 
-test('la cola sobrevive al reinicio y cada vendedor ve solo la suya', async () => {
-  expect((await openOutbox('ana')).get().map(({ draft: saved }) => saved)).toEqual([draft('a'), draft('b'), draft('c')]);
+test('la cola sobrevive al reinicio, mezcla operaciones y cada vendedor ve solo la suya', async () => {
+  const count = { kind: 'recordMovement', payload: movement('COUNT', 7) } as const;
+  await outbox.add(count);
+  expect((await openOutbox('ana')).get().map(({ kind, payload }) => ({ kind, payload }))).toEqual([
+    orderOperation('a'), orderOperation('b'), orderOperation('c'), count,
+  ]);
   expect((await openOutbox('luis')).get()).toEqual([]);
 });

@@ -1,23 +1,40 @@
-import type { OrderDraft } from './order-draft';
+import type { Operation } from './operation';
 
-/** Piezas ya comprometidas en pedidos que todavía no llegan al servidor, por producto. */
-export function reservedQuantities(unsentDrafts: readonly OrderDraft[]): Map<string, number> {
-  const reserved = new Map<string, number>();
-  for (const draft of unsentDrafts) {
-    for (const { productId, quantity } of draft.items) {
-      reserved.set(productId, (reserved.get(productId) ?? 0) + quantity);
-    }
-  }
-  return reserved;
+/** Efecto acumulado sobre un producto: un conteo fija la base; lo demás suma o resta. */
+interface StockEffect {
+  countedStock: number | null;
+  delta: number;
 }
 
 /**
- * Existencia que el vendedor puede prometer. Se calcula en vez de modificar la
- * caché: si un pedido se descarta, sus piezas vuelven solas.
+ * Aplica en orden las operaciones que todavía no llegan al servidor. Se calcula
+ * en vez de modificar la caché: si una se descarta, su efecto desaparece solo.
  */
+export function pendingStockEffects(operations: readonly Operation[]): Map<string, StockEffect> {
+  const effects = new Map<string, StockEffect>();
+  const add = (productId: string, change: number) => {
+    const current = effects.get(productId) ?? { countedStock: null, delta: 0 };
+    effects.set(productId, { ...current, delta: current.delta + change });
+  };
+
+  for (const { kind, payload } of operations) {
+    if (kind === 'createOrder') {
+      payload.items.forEach((item) => add(item.productId, -item.quantity));
+    } else if (payload.kind === 'COUNT') {
+      effects.set(payload.productId, { countedStock: payload.quantity, delta: 0 });
+    } else {
+      add(payload.productId, payload.kind === 'RECEIPT' ? payload.quantity : -payload.quantity);
+    }
+  }
+  return effects;
+}
+
+/** Existencia que el vendedor puede prometer: la del servidor más lo que falta enviar. */
 export function availableStock(
   product: { id: string; stock: number },
-  reserved: ReadonlyMap<string, number>,
+  effects: ReadonlyMap<string, StockEffect>,
 ): number {
-  return Math.max(0, product.stock - (reserved.get(product.id) ?? 0));
+  const effect = effects.get(product.id);
+  if (!effect) return product.stock;
+  return Math.max(0, (effect.countedStock ?? product.stock) + effect.delta);
 }

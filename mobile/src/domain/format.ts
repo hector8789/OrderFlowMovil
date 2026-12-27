@@ -7,3 +7,10 @@ export const formatDateTime = (iso: string): string => dateTime.format(new Date(
 /** Para buscar sin distinguir mayúsculas ni acentos. */
 export const normalizeText = (text: string): string =>
   text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+export const formatPieces = (count: number): string => (count === 1 ? '1 pieza' : `${count} piezas`);
+
+export function formatAvailability(available: number): string {
+  if (available === 0) return 'Agotado';
+  return available === 1 ? '1 disponible' : `${available} disponibles`;
+}

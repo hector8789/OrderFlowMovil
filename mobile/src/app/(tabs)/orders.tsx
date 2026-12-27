@@ -5,8 +5,8 @@ import { useServices } from '@/state/app-provider';
 import { useStore } from '@/state/store';
 import { useSentOrders } from '@/state/use-sales';
 import { Button } from '@/ui/button';
-import { OrderCard } from '@/ui/order-card';
 import { OutboxCard } from '@/ui/outbox-card';
+import { OrderSummary, RecordCard } from '@/ui/record-card';
 import { colors, radius, space } from '@/ui/theme';
 
 const STATUS_BADGES = {
@@ -37,15 +37,18 @@ export default function OrdersScreen() {
       <Text style={styles.heading} accessibilityRole="header">Recibidos por el servidor</Text>
       {sent.length === 0 && <Text style={styles.empty}>Aquí aparecerán los pedidos que ya se enviaron.</Text>}
       {sent.map((order) => (
-        <OrderCard
+        <RecordCard
           key={order.id}
           title={order.customer.name}
           subtitle={`Folio ${order.number}`}
-          placedAt={order.placedAt}
-          items={order.items.map(({ quantity, product }) => ({ quantity, name: product.name }))}
-          totalCents={order.totalCents}
+          date={order.placedAt}
           badge={STATUS_BADGES[order.status]}
-        />
+        >
+          <OrderSummary
+            items={order.items.map(({ quantity, product }) => ({ quantity, name: product.name }))}
+            totalCents={order.totalCents}
+          />
+        </RecordCard>
       ))}
       <AccountCard unsentCount={unsent.length} />
     </ScrollView>
@@ -63,8 +66,8 @@ function AccountCard({ unsentCount }: { unsentCount: number }) {
       {confirming ? (
         <>
           <Text style={styles.accountText}>
-            {unsentCount === 1 ? 'Hay 1 pedido' : `Hay ${unsentCount} pedidos`} sin enviar. Se quedarán guardados en este
-            teléfono hasta que vuelvas a entrar.
+            {unsentCount === 1 ? 'Hay 1 cambio' : `Hay ${unsentCount} cambios`} sin enviar. Se conservarán en este teléfono
+            hasta que vuelvas a entrar.
           </Text>
           <Button label="Seguir en mi sesión" variant="secondary" onPress={() => setConfirming(false)} />
           <Button label="Cerrar sesión" variant="danger" onPress={() => void signOut()} />

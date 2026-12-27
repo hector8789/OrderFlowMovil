@@ -20,7 +20,10 @@ const fetchWithTimeout: typeof fetch = async (input, init) => {
 
 export function createCache(): PersistentCache {
   return new PersistentCache({
-    possibleTypes: { CreateOrderResult: ['OrderPlaced', 'OrderConflict'] },
+    possibleTypes: {
+      CreateOrderResult: ['OrderPlaced', 'OrderConflict'],
+      RecordStockMovementResult: ['StockMovementRecorded', 'StockMovementConflict'],
+    },
     typePolicies: {
       Query: {
         fields: {

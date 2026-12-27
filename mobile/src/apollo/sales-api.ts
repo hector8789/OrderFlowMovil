@@ -1,14 +1,23 @@
 import { CombinedGraphQLErrors, ServerError, type ApolloClient } from '@apollo/client';
+import type { Operation } from '@/domain/operation';
 import type { OrderDraft } from '@/domain/order-draft';
+import type { MovementDraft } from '@/domain/stock-movement';
 import type { ProductsQuery as ProductsQueryResult, ProductsQueryVariables } from '@/graphql/generated/graphql';
-import { CreateOrderMutation, CustomersQuery, LoginMutation, OrdersQuery, ProductsQuery } from '@/graphql/operations';
+import {
+  CreateOrderMutation,
+  CustomersQuery,
+  LoginMutation,
+  OrdersQuery,
+  ProductsQuery,
+  RecordStockMovementMutation,
+} from '@/graphql/operations';
 import type { Session } from '@/session/session';
 import type { DrainResult, SendOutcome } from '@/sync/sync-engine';
 
 export const CATALOG_PAGE = { first: 100 };
 export const ORDERS_PAGE = { first: 50 };
 
-type FailedOutcome = Exclude<SendOutcome, { kind: 'placed' | 'conflict' | 'aborted' }>;
+type FailedOutcome = Exclude<SendOutcome, { kind: 'accepted' | 'conflict' | 'aborted' }>;
 
 /** Decide si un error merece reintento, intervención del vendedor o iniciar sesión. */
 export function classifyError(error: unknown): FailedOutcome {
@@ -28,7 +37,7 @@ export function classifyError(error: unknown): FailedOutcome {
     }
   }
   if (ServerError.is(error)) {
-    if (error.statusCode === 400) return { kind: 'rejected', message: 'El servidor no entendió el pedido' };
+    if (error.statusCode === 400) return { kind: 'rejected', message: 'El servidor no entendió la solicitud' };
     if (error.statusCode >= 500) return { kind: 'serverError', message: `El servidor respondió ${error.statusCode}` };
   }
   // Sin red, tiempo agotado, o un portal Wi-Fi que contesta con otra cosa.
@@ -42,8 +51,12 @@ const requestContext = (session: Session, signal: AbortSignal) => ({
   fetchOptions: { signal },
 });
 
+type RequestContext = ReturnType<typeof requestContext>;
+
+const EMPTY_RESPONSE: SendOutcome = { kind: 'serverError', message: 'El servidor respondió vacío' };
+
 interface RequestOptions {
-  context: ReturnType<typeof requestContext>;
+  context: RequestContext;
   fetchPolicy: 'no-cache';
 }
 
@@ -63,6 +76,65 @@ export function createSalesApi(client: ApolloClient) {
     }
   }
 
+  async function sendOrder(draft: OrderDraft, context: RequestContext): Promise<SendOutcome> {
+    const { data } = await client.mutate({
+      mutation: CreateOrderMutation,
+      context,
+      variables: {
+        input: {
+          id: draft.id,
+          customerId: draft.customerId,
+          placedAt: draft.placedAt,
+          items: draft.items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+            expectedUnitPriceCents: item.unitPriceCents,
+            expectedTaxRateBps: item.taxRateBps,
+          })),
+        },
+      },
+      // Aparece en la lista de enviados aunque la red se caiga antes de refrescarla.
+      update(cache, { data: result }) {
+        if (result?.createOrder.__typename !== 'OrderPlaced') return;
+        const { order } = result.createOrder;
+        cache.updateQuery({ query: OrdersQuery, variables: ORDERS_PAGE }, (current) =>
+          current && {
+            ...current,
+            orders: {
+              ...current.orders,
+              nodes: [order, ...current.orders.nodes.filter(({ id }) => id !== order.id)],
+            },
+          },
+        );
+      },
+    });
+    if (!data) return EMPTY_RESPONSE;
+    if (data.createOrder.__typename === 'OrderPlaced') return { kind: 'accepted' };
+    return {
+      kind: 'conflict',
+      conflict: data.createOrder.issues.map(({ reason, product }) => ({
+        productId: product.id,
+        reason,
+        availableQuantity: reason === 'PRODUCT_UNAVAILABLE' ? 0 : product.stock,
+        unitPriceCents: product.priceCents,
+        taxRateBps: product.taxRateBps,
+      })),
+    };
+  }
+
+  async function sendMovement(draft: MovementDraft, context: RequestContext): Promise<SendOutcome> {
+    const { id, productId, kind, quantity, expectedStock, recordedAt } = draft;
+    const { data } = await client.mutate({
+      mutation: RecordStockMovementMutation,
+      context,
+      variables: { input: { id, productId, kind, quantity, expectedStock, recordedAt } },
+    });
+    if (!data) return EMPTY_RESPONSE;
+    const result = data.recordStockMovement;
+    if (result.__typename === 'StockMovementRecorded') return { kind: 'accepted' };
+    return { kind: 'conflict', conflict: { reason: result.reason, currentStock: result.product.stock } };
+  }
+
   return {
     async login(email: string, password: string): Promise<Session> {
       const { data } = await client.mutate({
@@ -74,51 +146,13 @@ export function createSalesApi(client: ApolloClient) {
       return data.login;
     },
 
-    async sendOrder(session: Session, draft: OrderDraft, signal: AbortSignal): Promise<SendOutcome> {
+    /** Envía una operación de la cola y traduce la respuesta a lo que la cola debe hacer. */
+    async send(session: Session, operation: Operation, signal: AbortSignal): Promise<SendOutcome> {
+      const context = requestContext(session, signal);
       try {
-        const { data } = await client.mutate({
-          mutation: CreateOrderMutation,
-          context: requestContext(session, signal),
-          variables: {
-            input: {
-              id: draft.id,
-              customerId: draft.customerId,
-              placedAt: draft.placedAt,
-              items: draft.items.map((item) => ({
-                productId: item.productId,
-                quantity: item.quantity,
-                expectedUnitPriceCents: item.unitPriceCents,
-                expectedTaxRateBps: item.taxRateBps,
-              })),
-            },
-          },
-          // Aparece en la lista de enviados aunque la red se caiga antes de refrescarla.
-          update(cache, { data: result }) {
-            if (result?.createOrder.__typename !== 'OrderPlaced') return;
-            const { order } = result.createOrder;
-            cache.updateQuery({ query: OrdersQuery, variables: ORDERS_PAGE }, (current) =>
-              current && {
-                ...current,
-                orders: {
-                  ...current.orders,
-                  nodes: [order, ...current.orders.nodes.filter(({ id }) => id !== order.id)],
-                },
-              },
-            );
-          },
-        });
-        if (!data) return { kind: 'serverError', message: 'El servidor respondió vacío' };
-        if (data.createOrder.__typename === 'OrderPlaced') return { kind: 'placed' };
-        return {
-          kind: 'conflict',
-          issues: data.createOrder.issues.map(({ reason, product }) => ({
-            productId: product.id,
-            reason,
-            availableQuantity: reason === 'PRODUCT_UNAVAILABLE' ? 0 : product.stock,
-            unitPriceCents: product.priceCents,
-            taxRateBps: product.taxRateBps,
-          })),
-        };
+        return operation.kind === 'createOrder'
+          ? await sendOrder(operation.payload, context)
+          : await sendMovement(operation.payload, context);
       } catch (error) {
         return signal.aborted ? { kind: 'aborted' } : classifyError(error);
       }

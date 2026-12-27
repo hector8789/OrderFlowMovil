@@ -3,7 +3,7 @@ import { useServices } from '@/state/app-provider';
 import { useStore } from '@/state/store';
 import { colors, space, TOUCH_SIZE } from './theme';
 
-const countOrders = (count: number) => (count === 1 ? '1 pedido' : `${count} pedidos`);
+const countChanges = (count: number) => (count === 1 ? '1 cambio' : `${count} cambios`);
 
 /** Solo aparece cuando hay algo que el vendedor debe saber. */
 export function SyncBanner() {
@@ -15,7 +15,7 @@ export function SyncBanner() {
     return (
       <Banner
         tone="danger"
-        text={pending > 0 ? `Tu sesión expiró. Entra de nuevo para enviar ${countOrders(pending)}.` : 'Tu sesión expiró.'}
+        text={pending > 0 ? `Tu sesión expiró. Entra de nuevo para enviar ${countChanges(pending)}.` : 'Tu sesión expiró.'}
         action={{ label: 'Entrar', onPress: () => void signOut() }}
       />
     );
@@ -24,7 +24,7 @@ export function SyncBanner() {
     return (
       <Banner
         tone="warning"
-        text={pending > 0 ? `Sin conexión. ${countOrders(pending)} por enviar.` : 'Sin conexión. Puedes seguir tomando pedidos.'}
+        text={pending > 0 ? `Sin conexión. ${countChanges(pending)} por enviar.` : 'Sin conexión. Puedes seguir trabajando.'}
       />
     );
   }
@@ -37,7 +37,7 @@ export function SyncBanner() {
       />
     );
   }
-  if (phase === 'syncing' && pending > 0) return <Banner tone="info" text={`Enviando ${countOrders(pending)}`} />;
+  if (phase === 'syncing' && pending > 0) return <Banner tone="info" text={`Enviando ${countChanges(pending)}`} />;
   return null;
 }
 
