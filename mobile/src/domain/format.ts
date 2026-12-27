@@ -1,0 +1,9 @@
+const currency = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+const dateTime = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+export const formatMoney = (cents: number): string => currency.format(cents / 100);
+export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
+
+/** Para buscar sin distinguir mayúsculas ni acentos. */
+export const normalizeText = (text: string): string =>
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
