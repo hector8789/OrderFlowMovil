@@ -1,9 +1,10 @@
 import type { ApolloClient } from '@apollo/client';
-import type { SalesApi } from '@/apollo/sales-api';
+import { CATALOG_PAGE, type SalesApi } from '@/apollo/sales-api';
 import type { PersistentCache } from '@/apollo/persistent-cache';
 import { acceptServerTerms, type OrderDraft } from '@/domain/order-draft';
 import { acceptCurrentStock, type MovementDraft } from '@/domain/stock-movement';
 import type { Session, SessionStorage } from '@/session/session';
+import { ProductsQuery } from '@/graphql/operations';
 import { PushRegistration } from '@/notifications/push-registration';
 import type { PushService } from '@/notifications/push-service';
 import type { KvStore } from '@/storage/kv-store';
@@ -22,11 +23,17 @@ interface Dependencies {
   api: SalesApi;
   sessionStorage: SessionStorage;
   pushService: PushService;
+  prefetchImages: (urls: string[]) => Promise<void>;
   newId: () => string;
 }
 
+function cachedImageUrls(client: ApolloClient): string[] {
+  const catalog = client.readQuery({ query: ProductsQuery, variables: CATALOG_PAGE });
+  return (catalog?.products.nodes ?? []).flatMap(({ imageUrl }) => (imageUrl ? [imageUrl] : []));
+}
+
 /** Une las piezas y expone las acciones de la interfaz. No importa nada de React Native. */
-export async function createAppServices({ db, kv, cache, client, api, sessionStorage, pushService, newId }: Dependencies) {
+export async function createAppServices({ db, kv, cache, client, api, sessionStorage, pushService, prefetchImages, newId }: Dependencies) {
   await prepareDatabase(db);
   await cache.restoreFrom(kv);
 
@@ -47,7 +54,13 @@ export async function createAppServices({ db, kv, cache, client, api, sessionSto
       drain: (signal) => drainOutbox(outbox, (operation, s) => api.send(next, operation, s), signal),
       async refresh(signal) {
         const result = await api.refresh(next, signal);
-        if (result === 'done') await push.register(next, signal);
+        if (result === 'done') {
+          await push.register(next, signal);
+          // Sin esperar: las fotos no deben retrasar el envío de pedidos.
+          prefetchImages(cachedImageUrls(client)).catch((error: unknown) => {
+            console.warn('No se pudieron guardar las fotos', error);
+          });
+        }
         return result;
       },
     });

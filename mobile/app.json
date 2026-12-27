@@ -16,9 +16,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "OrderFlow usa la cámara para leer códigos de barras y QR de los productos.",
+          "cameraPermission": "OrderFlow usa la cámara para leer códigos y tomar fotos de los productos.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "OrderFlow usa la cámara para leer códigos y tomar fotos de los productos.",
+          "photosPermission": "OrderFlow usa tus fotos para que elijas la imagen de un producto.",
+          "microphonePermission": false
         }
       ],
       ["expo-notifications", { "color": "#0B5D4E", "defaultChannel": "default" }]

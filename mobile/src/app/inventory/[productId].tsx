@@ -10,6 +10,8 @@ import { useCatalog, type CatalogProduct } from '@/state/use-sales';
 import { Button } from '@/ui/button';
 import { FullScreenMessage } from '@/ui/full-screen-message';
 import { ModalHeader } from '@/ui/modal-header';
+import { PhotoEditor } from '@/ui/photo-editor';
+import { ProductPhoto } from '@/ui/product-photo';
 import { colors, radius, space, TOUCH_SIZE } from '@/ui/theme';
 
 const MAX_QUANTITY = 1_000_000;
@@ -82,9 +84,12 @@ function MovementForm({ product }: { product: CatalogProduct }) {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.form}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View>
-          <Text style={styles.name}>{product.name}</Text>
-          <Text style={styles.muted}>Existencia: {formatPieces(product.available)}</Text>
+        <View style={styles.product}>
+          <ProductPhoto imageUrl={product.imageUrl} size={88} />
+          <View style={styles.productInfo}>
+            <Text style={styles.name}>{product.name}</Text>
+            <Text style={styles.muted}>Existencia: {formatPieces(product.available)}</Text>
+          </View>
         </View>
 
         <View style={styles.kinds} accessibilityRole="radiogroup">
@@ -127,6 +132,7 @@ function MovementForm({ product }: { product: CatalogProduct }) {
           loading={saving}
           onPress={() => void submit()}
         />
+        <PhotoEditor productId={product.id} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -136,6 +142,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   form: { flex: 1, backgroundColor: colors.background },
   content: { padding: space.lg, gap: space.xl },
+  product: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  productInfo: { flex: 1 },
   name: { fontSize: 20, fontWeight: '700', color: colors.text },
   muted: { fontSize: 15, lineHeight: 22, color: colors.textMuted },
   kinds: { flexDirection: 'row', padding: space.xs, borderRadius: radius.md, backgroundColor: colors.border },

@@ -24,6 +24,7 @@ export const ProductFields = graphql(`
     taxRateBps
     stock
     lowStockThreshold
+    imageUrl
     category {
       id
       name

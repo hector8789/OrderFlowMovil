@@ -8,6 +8,7 @@ import { getApiUrl } from '@/apollo/api-url';
 import { createApolloClient, createCache } from '@/apollo/client';
 import type { PersistentCache } from '@/apollo/persistent-cache';
 import { createSalesApi } from '@/apollo/sales-api';
+import { prefetchProductImages } from '@/media/product-images';
 import { devicePush } from '@/notifications/device-push';
 import { sessionStorage } from '@/session/session-storage';
 import { createKvStore } from '@/storage/kv-store';
@@ -35,6 +36,7 @@ async function bootstrap(): Promise<{ services: AppServices; cache: PersistentCa
     api: createSalesApi(client),
     sessionStorage,
     pushService: devicePush,
+    prefetchImages: prefetchProductImages,
     newId: randomUUID,
   });
   return { services, cache };

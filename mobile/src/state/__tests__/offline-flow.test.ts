@@ -47,7 +47,7 @@ class FakeServer {
   private product() {
     return {
       __typename: 'Product', id: 'coffee', sku: 'OF-1', barcode: '1', name: 'Café', priceCents: 1000, taxRateBps: 1600,
-      stock: this.stock, lowStockThreshold: 10, category: { __typename: 'Category', id: 'drinks', name: 'Bebidas' },
+      stock: this.stock, lowStockThreshold: 10, imageUrl: '/images/coffee.webp', category: { __typename: 'Category', id: 'drinks', name: 'Bebidas' },
     };
   }
 
@@ -129,6 +129,7 @@ async function startApp(db: SqlDatabase, server: FakeServer, pushService: PushSe
     api: createSalesApi(client),
     sessionStorage: { load: async () => session, save: async () => {}, clear: async () => {} },
     pushService,
+    prefetchImages: async (urls) => void prefetched.push(...urls),
     newId: () => `draft-${++nextId}`,
   });
   return { services, cache };
@@ -143,11 +144,13 @@ async function settled({ sync }: AppServices): Promise<void> {
 const cachedStock = ({ client }: AppServices) =>
   client.readQuery({ query: ProductsQuery, variables: CATALOG_PAGE })?.products.nodes[0]?.stock;
 
+let prefetched: string[] = [];
 let server: FakeServer;
 let db: SqlDatabase;
 let app: Awaited<ReturnType<typeof startApp>>;
 
 beforeEach(async () => {
+  prefetched = [];
   server = new FakeServer();
   db = openTestDatabase();
   app = await startApp(db, server);
@@ -226,6 +229,10 @@ test('un conteo sin conexión no borra lo que otro vendió: pide confirmar', asy
   await settled(app.services);
   expect(app.services.outbox.get()).toEqual([]);
   expect(cachedStock(app.services)).toBe(9);
+});
+
+test('guarda las fotos del catálogo para verlas sin conexión', () => {
+  expect(prefetched).toEqual(['/images/coffee.webp']);
 });
 
 describe('avisos push', () => {

@@ -7,6 +7,7 @@ import { useServices } from '@/state/app-provider';
 import { useStore } from '@/state/store';
 import { useCatalog, type CatalogProduct } from '@/state/use-sales';
 import { FullScreenMessage } from '@/ui/full-screen-message';
+import { ProductPhoto } from '@/ui/product-photo';
 import { QuantityStepper } from '@/ui/quantity-stepper';
 import { colors, radius, space, TOUCH_SIZE } from '@/ui/theme';
 
@@ -122,8 +123,10 @@ function ProductRow({ product, quantity, onChange, onOpenInventory }: ProductRow
         accessibilityRole="button"
         accessibilityLabel={`${name}, actualizar inventario`}
         onPress={onOpenInventory}
-        style={styles.productInfo}
+        style={styles.productButton}
       >
+        <ProductPhoto imageUrl={product.imageUrl} size={56} />
+        <View style={styles.productInfo}>
         <Text style={styles.productName}>{name}</Text>
         <Text style={styles.sku}>{sku}</Text>
         <View style={styles.productNumbers}>
@@ -131,6 +134,7 @@ function ProductRow({ product, quantity, onChange, onOpenInventory }: ProductRow
           <Text style={[styles.stock, available <= lowStockThreshold && styles.stockLow]}>
             {formatAvailability(available)}
           </Text>
+        </View>
         </View>
       </Pressable>
       <QuantityStepper productName={name} quantity={quantity} max={available} onChange={onChange} />
@@ -166,6 +170,7 @@ const styles = StyleSheet.create({
   chipLabelSelected: { color: colors.onPrimary, fontWeight: '600' },
   separator: { height: 1, backgroundColor: colors.border, marginLeft: space.lg },
   product: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, backgroundColor: colors.surface },
+  productButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   productInfo: { flex: 1, gap: 2 },
   productName: { fontSize: 16, fontWeight: '600', color: colors.text },
   sku: { fontSize: 13, color: colors.textMuted },
