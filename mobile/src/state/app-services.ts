@@ -1,0 +1,99 @@
+import type { ApolloClient } from '@apollo/client';
+import type { SalesApi } from '@/apollo/sales-api';
+import type { PersistentCache } from '@/apollo/persistent-cache';
+import { acceptServerTerms, type OrderDraft } from '@/domain/order-draft';
+import type { Session, SessionStorage } from '@/session/session';
+import type { KvStore } from '@/storage/kv-store';
+import { OutboxStore, type OutboxEntry } from '@/storage/outbox-store';
+import { prepareDatabase, type SqlDatabase } from '@/storage/sql-database';
+import { SyncCoordinator } from '@/sync/sync-coordinator';
+import { drainOutbox } from '@/sync/sync-engine';
+import { CartStore } from './cart-store';
+import { createStore } from './store';
+
+interface Dependencies {
+  db: SqlDatabase;
+  kv: KvStore;
+  cache: PersistentCache;
+  client: ApolloClient;
+  api: SalesApi;
+  sessionStorage: SessionStorage;
+  newId: () => string;
+}
+
+/** Une las piezas y expone las acciones de la interfaz. No importa nada de React Native. */
+export async function createAppServices({ db, kv, cache, client, api, sessionStorage, newId }: Dependencies) {
+  await prepareDatabase(db);
+  await cache.restoreFrom(kv);
+
+  const session = createStore<Session | null>(null);
+  const outbox = new OutboxStore(db);
+  const cart = new CartStore(kv, newId);
+  const sync = new SyncCoordinator();
+
+  async function openSession(next: Session): Promise<void> {
+    await outbox.openFor(next.user.id);
+    await cart.openFor(next.user.id);
+    // La app se cerró entre guardar el pedido y vaciar el carrito.
+    if (outbox.get().some(({ id }) => id === cart.get().draftId)) await cart.clear();
+    session.set(next);
+    sync.start({
+      drain: (signal) => drainOutbox(outbox, (draft, s) => api.sendOrder(next, draft, s), signal),
+      refresh: (signal) => api.refresh(next, signal),
+    });
+  }
+
+  const saved = await sessionStorage.load();
+  if (saved) await openSession(saved);
+
+  return {
+    client,
+    session,
+    outbox,
+    cart,
+    sync,
+
+    async signIn(email: string, password: string): Promise<void> {
+      const next = await api.login(email, password);
+      await sessionStorage.save(next);
+      await openSession(next);
+    },
+
+    /** Los pedidos sin enviar se quedan en SQLite hasta que su dueño vuelva a entrar. */
+    async signOut(): Promise<void> {
+      sync.stop();
+      await sessionStorage.clear();
+      session.set(null);
+      await outbox.openFor(null);
+      await cart.openFor(null);
+      await client.clearStore();
+      await cache.flush();
+    },
+
+    /**
+     * Con o sin red el camino es el mismo: primero se guarda en el teléfono y
+     * luego se intenta enviar. Cuando esto termina, el pedido ya no se pierde.
+     */
+    async placeOrder(draft: OrderDraft): Promise<void> {
+      await outbox.add(draft);
+      await cart.clear();
+      sync.request();
+    },
+
+    async acceptConflict(entry: OutboxEntry): Promise<void> {
+      const adjusted = acceptServerTerms(entry.draft, entry.issues);
+      if (adjusted.items.length === 0) throw new Error('No queda ningún producto disponible en este pedido');
+      await outbox.requeue(adjusted);
+      sync.request();
+    },
+
+    async retry(entry: OutboxEntry): Promise<void> {
+      await outbox.requeue(entry.draft);
+      sync.request();
+    },
+
+    discard: (entry: OutboxEntry) => outbox.remove(entry.id),
+  };
+}
+
+export type AppServices = Awaited<ReturnType<typeof createAppServices>>;
