@@ -32,5 +32,15 @@ export const resolvers: Resolvers = {
         ? { __typename: 'StockMovementRecorded', product: result.product }
         : { __typename: 'StockMovementConflict', reason: result.reason, product: result.product };
     },
+    reviewOrder: (_parent, { id, decision }, context) =>
+      context.services.orders.review(requireUser(context), id, decision),
+    registerPushDevice: async (_parent, { token }, context) => {
+      await context.services.devices.register(requireUser(context), token);
+      return true;
+    },
+    unregisterPushDevice: async (_parent, { token }, context) => {
+      await context.services.devices.unregister(requireUser(context), token);
+      return true;
+    },
   },
 };

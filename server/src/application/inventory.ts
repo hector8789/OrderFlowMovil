@@ -7,6 +7,7 @@ import type { PrismaClient } from '../generated/prisma/client.ts';
 import { createCatalogRepository } from '../persistence/catalog-repository.ts';
 import { lockIdempotencyKey } from '../persistence/idempotency.ts';
 import { createInventoryRepository } from '../persistence/inventory-repository.ts';
+import { enqueueLowStockAlerts } from './low-stock.ts';
 
 const MAX_STOCK = 1_000_000;
 
@@ -80,6 +81,7 @@ export function createInventoryService(prisma: PrismaClient) {
             delta: resolution.delta,
             recordedAt: input.recordedAt > new Date() ? new Date() : input.recordedAt,
           });
+          await enqueueLowStockAlerts(tx, [{ product, stockAfter: updated.stock }]);
           return { kind: 'recorded', product: updated };
         },
         { maxWait: 10_000, timeout: 15_000 },

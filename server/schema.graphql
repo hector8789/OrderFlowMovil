@@ -19,6 +19,15 @@ type Mutation {
   createOrder(input: CreateOrderInput!): CreateOrderResult!
   "Registra una entrada, una merma o un conteo físico. Idempotente por `input.id`."
   recordStockMovement(input: RecordStockMovementInput!): RecordStockMovementResult!
+  """
+  Aprueba o rechaza un pedido pendiente y avisa al vendedor. Rechazar devuelve
+  las piezas al inventario. Solo para administradores.
+  """
+  reviewOrder(id: ID!, decision: ReviewDecision!): Order!
+  "Asocia el token push de este teléfono con la sesión actual."
+  registerPushDevice(token: String!): Boolean!
+  "Deja de enviar avisos a este teléfono. Se llama al cerrar sesión."
+  unregisterPushDevice(token: String!): Boolean!
 }
 
 enum Role {
@@ -53,6 +62,8 @@ type Product {
   "Impuesto en puntos base: 1600 = 16%."
   taxRateBps: Int!
   stock: Int!
+  "Existencia desde la cual se considera que queda poco."
+  lowStockThreshold: Int!
   category: Category!
 }
 
@@ -75,6 +86,11 @@ type ProductConnection {
 type OrderConnection {
   nodes: [Order!]!
   pageInfo: PageInfo!
+}
+
+enum ReviewDecision {
+  APPROVE
+  REJECT
 }
 
 enum OrderStatus {

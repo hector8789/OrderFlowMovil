@@ -1,4 +1,4 @@
-import type { Order, Page } from '../domain/models.ts';
+import type { Order, OrderStatus, Page } from '../domain/models.ts';
 import type { Totals } from '../domain/pricing.ts';
 import { cursorArgs, toPage } from './pagination.ts';
 import type { Db } from './prisma.ts';
@@ -30,6 +30,36 @@ export const createOrderRepository = (db: Db) => ({
       ...cursorArgs(first, afterId),
     });
     return toPage(rows, first);
+  },
+
+  /** Lee el pedido y lo bloquea hasta el final de la transacción. */
+  async lockById(id: string): Promise<Order | null> {
+    await db.$queryRaw`SELECT id FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
+    return db.order.findUnique({ where: { id }, include: withRelations });
+  },
+
+  setStatus(id: string, status: OrderStatus, reviewerId: string): Promise<Order> {
+    return db.order.update({
+      where: { id },
+      data: { status, reviewerId, reviewedAt: new Date() },
+      include: withRelations,
+    });
+  },
+
+  /** Devuelve al inventario las piezas de un pedido rechazado. Requiere los productos bloqueados. */
+  async returnStock(order: Order, userId: string): Promise<void> {
+    for (const { product, quantity } of order.items) {
+      await db.product.update({ where: { id: product.id }, data: { stock: { increment: quantity } } });
+    }
+    await db.stockMovement.createMany({
+      data: order.items.map(({ product, quantity }) => ({
+        reason: 'ORDER_REJECTED' as const,
+        productId: product.id,
+        delta: quantity,
+        orderId: order.id,
+        userId,
+      })),
+    });
   },
 
   /** Descuenta existencias, registra los movimientos e inserta el pedido. Requiere una transacción. */

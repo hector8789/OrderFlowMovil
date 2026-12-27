@@ -63,6 +63,15 @@ export type Mutation = {
   login: AuthPayload;
   /** Registra una entrada, una merma o un conteo físico. Idempotente por `input.id`. */
   recordStockMovement: RecordStockMovementResult;
+  /** Asocia el token push de este teléfono con la sesión actual. */
+  registerPushDevice: Scalars['Boolean']['output'];
+  /**
+   * Aprueba o rechaza un pedido pendiente y avisa al vendedor. Rechazar devuelve
+   * las piezas al inventario. Solo para administradores.
+   */
+  reviewOrder: Order;
+  /** Deja de enviar avisos a este teléfono. Se llama al cerrar sesión. */
+  unregisterPushDevice: Scalars['Boolean']['output'];
 };
 
 
@@ -79,6 +88,22 @@ export type MutationLoginArgs = {
 
 export type MutationRecordStockMovementArgs = {
   input: RecordStockMovementInput;
+};
+
+
+export type MutationRegisterPushDeviceArgs = {
+  token: Scalars['String']['input'];
+};
+
+
+export type MutationReviewOrderArgs = {
+  decision: ReviewDecision;
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUnregisterPushDeviceArgs = {
+  token: Scalars['String']['input'];
 };
 
 export type Order = {
@@ -153,6 +178,8 @@ export type Product = {
   barcode: Scalars['String']['output'];
   category: Category;
   id: Scalars['ID']['output'];
+  /** Existencia desde la cual se considera que queda poco. */
+  lowStockThreshold: Scalars['Int']['output'];
   name: Scalars['String']['output'];
   /** Precio unitario sin impuestos, en centavos. */
   priceCents: Scalars['Int']['output'];
@@ -202,6 +229,10 @@ export type RecordStockMovementInput = {
 };
 
 export type RecordStockMovementResult = StockMovementConflict | StockMovementRecorded;
+
+export type ReviewDecision =
+  | 'APPROVE'
+  | 'REJECT';
 
 export type Role =
   | 'ADMIN'
@@ -350,6 +381,7 @@ export type ResolversTypes = {
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
   RecordStockMovementInput: RecordStockMovementInput;
   RecordStockMovementResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['RecordStockMovementResult']>;
+  ReviewDecision: ReviewDecision;
   Role: Role;
   StockMovementConflict: ResolverTypeWrapper<Omit<StockMovementConflict, 'product'> & { product: ResolversTypes['Product'] }>;
   StockMovementConflictReason: StockMovementConflictReason;
@@ -418,6 +450,9 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   createOrder?: Resolver<ResolversTypes['CreateOrderResult'], ParentType, ContextType, RequireFields<MutationCreateOrderArgs, 'input'>>;
   login?: Resolver<ResolversTypes['AuthPayload'], ParentType, ContextType, RequireFields<MutationLoginArgs, 'email' | 'password'>>;
   recordStockMovement?: Resolver<ResolversTypes['RecordStockMovementResult'], ParentType, ContextType, RequireFields<MutationRecordStockMovementArgs, 'input'>>;
+  registerPushDevice?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationRegisterPushDeviceArgs, 'token'>>;
+  reviewOrder?: Resolver<ResolversTypes['Order'], ParentType, ContextType, RequireFields<MutationReviewOrderArgs, 'decision' | 'id'>>;
+  unregisterPushDevice?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationUnregisterPushDeviceArgs, 'token'>>;
 };
 
 export type OrderResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Order'] = ResolversParentTypes['Order']> = {
@@ -471,6 +506,7 @@ export type ProductResolvers<ContextType = GraphQLContext, ParentType extends Re
   barcode?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   category?: Resolver<ResolversTypes['Category'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  lowStockThreshold?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   priceCents?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   sku?: Resolver<ResolversTypes['String'], ParentType, ContextType>;

@@ -21,6 +21,7 @@ enum OrderStatus {
 
 enum StockMovementReason {
   ORDER
+  ORDER_REJECTED
   RECEIPT
   LOSS
   COUNT
@@ -33,8 +34,11 @@ model User {
   name           String
   role           Role
   createdAt      DateTime        @default(now())
-  orders         Order[]
+  orders         Order[]         @relation("seller")
+  reviewedOrders Order[]         @relation("reviewer")
   stockMovements StockMovement[]
+  devices        PushDevice[]
+  notifications  Notification[]
 }
 
 model Category {
@@ -46,20 +50,22 @@ model Category {
 /// Los importes van en centavos y los impuestos en puntos base (1600 = 16%):
 /// así no hay errores de redondeo por punto flotante.
 model Product {
-  id             String          @id @default(uuid()) @db.Uuid
-  sku            String          @unique
-  barcode        String          @unique
-  name           String
-  priceCents     Int
-  taxRateBps     Int
+  id                String          @id @default(uuid()) @db.Uuid
+  sku               String          @unique
+  barcode           String          @unique
+  name              String
+  priceCents        Int
+  taxRateBps        Int
   /// La migración agrega CHECK (stock >= 0) como última barrera contra la sobreventa.
-  stock          Int
-  active         Boolean         @default(true)
-  categoryId     String          @db.Uuid
-  category       Category        @relation(fields: [categoryId], references: [id])
-  updatedAt      DateTime        @updatedAt
-  orderItems     OrderItem[]
-  stockMovements StockMovement[]
+  stock             Int
+  /// Al bajar a esta cantidad se avisa al equipo.
+  lowStockThreshold Int             @default(10)
+  active            Boolean         @default(true)
+  categoryId        String          @db.Uuid
+  category          Category        @relation(fields: [categoryId], references: [id])
+  updatedAt         DateTime        @updatedAt
+  orderItems        OrderItem[]
+  stockMovements    StockMovement[]
 
   @@index([name, id])
 }
@@ -73,24 +79,28 @@ model Customer {
 
 model Order {
   /// Lo genera el teléfono. Es la clave de idempotencia al reintentar.
-  id              String          @id @db.Uuid
-  number          Int             @unique @default(autoincrement())
+  id             String          @id @db.Uuid
+  number         Int             @unique @default(autoincrement())
   /// Huella del contenido, para detectar un id reutilizado con otro pedido.
-  requestHash     String
-  sellerId        String          @db.Uuid
-  seller          User            @relation(fields: [sellerId], references: [id])
-  customerId      String          @db.Uuid
-  customer        Customer        @relation(fields: [customerId], references: [id])
-  status          OrderStatus     @default(PENDING)
-  subtotalCents   Int
-  taxCents        Int
-  totalCents      Int
+  requestHash    String
+  sellerId       String          @db.Uuid
+  seller         User            @relation("seller", fields: [sellerId], references: [id])
+  customerId     String          @db.Uuid
+  customer       Customer        @relation(fields: [customerId], references: [id])
+  status         OrderStatus     @default(PENDING)
+  subtotalCents  Int
+  taxCents       Int
+  totalCents     Int
   /// Cuándo lo capturó el vendedor, quizá sin conexión.
-  placedAt        DateTime
+  placedAt       DateTime
   /// Cuándo llegó al servidor.
-  createdAt       DateTime        @default(now())
-  items           OrderItem[]
-  stockMovements  StockMovement[]
+  createdAt      DateTime        @default(now())
+  /// Quién aprobó o rechazó, y cuándo.
+  reviewerId     String?         @db.Uuid
+  reviewer       User?           @relation("reviewer", fields: [reviewerId], references: [id])
+  reviewedAt     DateTime?
+  items          OrderItem[]
+  stockMovements StockMovement[]
 
   @@index([sellerId, createdAt, id])
 }
@@ -127,4 +137,40 @@ model StockMovement {
   createdAt   DateTime            @default(now())
 
   @@index([productId, createdAt])
+}
+
+/// Teléfono que acepta notificaciones. Un token pertenece a una sola persona a la vez.
+model PushDevice {
+  token     String   @id
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// Aviso por enviar. Se inserta en la misma transacción que el cambio que lo
+/// provoca, así que no se pierde si el servidor o Expo fallan justo después.
+model Notification {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  body          String
+  /// Ruta de la app que se abre al tocar el aviso.
+  path          String
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime? @default(now())
+  createdAt     DateTime  @default(now())
+
+  @@index([nextAttemptAt])
+}
+
+/// Comprobante de Expo pendiente de revisar, para detectar teléfonos dados de baja.
+model PushTicket {
+  id        String   @id
+  token     String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

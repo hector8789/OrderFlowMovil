@@ -2,12 +2,15 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DomainError } from '../domain/errors.ts';
 import type { Order, Page, User } from '../domain/models.ts';
+import { orderReviewedNotification } from '../domain/notifications.ts';
 import { findOrderIssues, type OrderIssue } from '../domain/order-policy.ts';
 import { calculateTotals } from '../domain/pricing.ts';
 import type { PrismaClient } from '../generated/prisma/client.ts';
 import { createCatalogRepository } from '../persistence/catalog-repository.ts';
 import { lockIdempotencyKey } from '../persistence/idempotency.ts';
+import { createNotificationRepository } from '../persistence/notification-repository.ts';
 import { createOrderRepository } from '../persistence/order-repository.ts';
+import { enqueueLowStockAlerts } from './low-stock.ts';
 import { parsePageRequest, type PageRequest } from './page-request.ts';
 
 // Los importes se guardan como enteros de 32 bits: estos topes evitan desbordarlos.
@@ -32,6 +35,8 @@ const placeOrderSchema = z.object({
 });
 
 export type PlaceOrderInput = z.infer<typeof placeOrderSchema>;
+
+export type ReviewDecision = 'APPROVE' | 'REJECT';
 
 export type PlaceOrderResult =
   | { kind: 'placed'; order: Order }
@@ -117,10 +122,37 @@ export function createOrderService(prisma: PrismaClient) {
             items,
             ...totals,
           });
+          await enqueueLowStockAlerts(
+            tx,
+            lines.map(({ requested, product }) => ({ product, stockAfter: product.stock - requested.quantity })),
+          );
           return { kind: 'placed', order };
         },
         { maxWait: 10_000, timeout: 15_000 },
       );
+    },
+
+    /** Repetir la misma decisión no hace nada; cambiar una ya tomada es un error. */
+    async review(user: User, id: string, decision: ReviewDecision): Promise<Order> {
+      if (user.role !== 'ADMIN') throw new DomainError('FORBIDDEN', 'Solo un administrador puede revisar pedidos');
+      if (!z.uuid().safeParse(id).success) throw new DomainError('BAD_USER_INPUT', 'Id de pedido inválido');
+      const status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+
+      return prisma.$transaction(async (tx) => {
+        const orders = createOrderRepository(tx);
+        const order = await orders.lockById(id);
+        if (!order) throw new DomainError('BAD_USER_INPUT', 'El pedido no existe');
+        if (order.status === status) return order;
+        if (order.status !== 'PENDING') throw new DomainError('INVALID_STATE', 'El pedido ya fue revisado');
+
+        if (status === 'REJECTED') {
+          await createCatalogRepository(tx).lockProducts(order.items.map(({ product }) => product.id));
+          await orders.returnStock(order, user.id);
+        }
+        const reviewed = await orders.setStatus(id, status, user.id);
+        await createNotificationRepository(tx).enqueue([orderReviewedNotification(reviewed)]);
+        return reviewed;
+      });
     },
   };
 }

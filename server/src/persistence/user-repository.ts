@@ -8,6 +8,10 @@ export const createUserRepository = (db: Db) => ({
     return db.user.findUnique({ where: { id }, select: publicFields });
   },
 
+  async listIds(): Promise<string[]> {
+    return (await db.user.findMany({ select: { id: true } })).map(({ id }) => id);
+  },
+
   findCredentials(email: string): Promise<(User & { passwordHash: string }) | null> {
     return db.user.findUnique({ where: { email }, select: { ...publicFields, passwordHash: true } });
   },

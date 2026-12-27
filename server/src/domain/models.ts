@@ -23,6 +23,7 @@ export interface Product {
   priceCents: number;
   taxRateBps: number;
   stock: number;
+  lowStockThreshold: number;
   active: boolean;
   category: Category;
 }
@@ -53,6 +54,14 @@ export interface Order {
   totalCents: number;
   placedAt: Date;
   createdAt: Date;
+}
+
+/** Aviso para una persona, sin importar por qué medio se entregue. */
+export interface NotificationDraft {
+  userId: string;
+  title: string;
+  body: string;
+  path: string;
 }
 
 export interface Page<T> {

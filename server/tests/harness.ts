@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createAuthService } from '../src/application/auth.ts';
 import { createCatalogService } from '../src/application/catalog.ts';
+import { createDeviceService } from '../src/application/devices.ts';
 import { createInventoryService } from '../src/application/inventory.ts';
 import { createOrderService } from '../src/application/orders.ts';
 import { hashPassword } from '../src/application/passwords.ts';
@@ -16,6 +17,7 @@ export const services: Services = {
   catalog: createCatalogService(prisma),
   orders: createOrderService(prisma),
   inventory: createInventoryService(prisma),
+  devices: createDeviceService(prisma),
 };
 const server = createGraphQLServer();
 
@@ -26,7 +28,7 @@ export async function execute(user: User | null, query: string, variables: Recor
 }
 
 export async function resetDatabase() {
-  await prisma.$executeRaw`TRUNCATE "User", "Category", "Product", "Customer", "Order", "OrderItem", "StockMovement" CASCADE`;
+  await prisma.$executeRaw`TRUNCATE "User", "Category", "Product", "Customer", "Order", "OrderItem", "StockMovement", "PushDevice", "Notification", "PushTicket" CASCADE`;
   const passwordHash = await hashPassword('demo1234');
   const [ana, luis, admin] = await Promise.all([
     prisma.user.create({ data: { email: 'ana@test.mx', name: 'Ana', role: 'SELLER', passwordHash } }),
