@@ -103,6 +103,7 @@ model Order {
   stockMovements StockMovement[]
 
   @@index([sellerId, createdAt, id])
+  @@index([status, createdAt, id])
 }
 
 model OrderItem {

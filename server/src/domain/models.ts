@@ -48,12 +48,23 @@ export interface Order {
   sellerId: string;
   status: OrderStatus;
   customer: Customer;
+  seller: User;
   items: OrderItem[];
   subtotalCents: number;
   taxCents: number;
   totalCents: number;
   placedAt: Date;
   createdAt: Date;
+}
+
+export interface SalesReport {
+  approvedCount: number;
+  approvedTotalCents: number;
+  pendingCount: number;
+  pendingTotalCents: number;
+  topProducts: Array<{ product: Product; quantity: number; subtotalCents: number }>;
+  sellers: Array<{ seller: User; orderCount: number; totalCents: number }>;
+  lowStockProducts: Product[];
 }
 
 /** Aviso para una persona, sin importar por qué medio se entregue. */

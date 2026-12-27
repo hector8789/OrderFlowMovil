@@ -4,6 +4,7 @@ import { createCatalogService } from '../src/application/catalog.ts';
 import { createDeviceService } from '../src/application/devices.ts';
 import { createInventoryService } from '../src/application/inventory.ts';
 import { createOrderService } from '../src/application/orders.ts';
+import { createReportService } from '../src/application/reports.ts';
 import { hashPassword } from '../src/application/passwords.ts';
 import type { User } from '../src/domain/models.ts';
 import type { Services } from '../src/graphql/context.ts';
@@ -18,6 +19,7 @@ export const services: Services = {
   orders: createOrderService(prisma),
   inventory: createInventoryService(prisma),
   devices: createDeviceService(prisma),
+  reports: createReportService(prisma),
 };
 const server = createGraphQLServer();
 

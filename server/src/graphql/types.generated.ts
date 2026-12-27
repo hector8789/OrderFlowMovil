@@ -117,6 +117,7 @@ export type Order = {
   number: Scalars['Int']['output'];
   /** Cuándo lo capturó el vendedor, quizá sin conexión. */
   placedAt: Scalars['DateTime']['output'];
+  seller: User;
   status: OrderStatus;
   subtotalCents: Scalars['Int']['output'];
   taxCents: Scalars['Int']['output'];
@@ -195,14 +196,26 @@ export type ProductConnection = {
   pageInfo: PageInfo;
 };
 
+export type ProductSales = {
+  __typename?: 'ProductSales';
+  product: Product;
+  quantity: Scalars['Int']['output'];
+  /** Sin impuestos. */
+  subtotalCents: Scalars['Float']['output'];
+};
+
 export type Query = {
   __typename?: 'Query';
   customers: Array<Customer>;
   me: User;
   /** Un vendedor ve sus pedidos; un administrador ve todos. */
   orders: OrderConnection;
+  /** Pedidos por aprobar, del más antiguo al más reciente. Solo para administradores. */
+  ordersToReview: OrderConnection;
   /** Catálogo activo, ordenado por nombre. */
   products: ProductConnection;
+  /** Resumen de los últimos `days` días (1 a 366). Solo para administradores. */
+  salesReport: SalesReport;
 };
 
 
@@ -212,9 +225,20 @@ export type QueryOrdersArgs = {
 };
 
 
+export type QueryOrdersToReviewArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: Scalars['Int']['input'];
+};
+
+
 export type QueryProductsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   first?: Scalars['Int']['input'];
+};
+
+
+export type QuerySalesReportArgs = {
+  days?: Scalars['Int']['input'];
 };
 
 export type RecordStockMovementInput = {
@@ -237,6 +261,31 @@ export type ReviewDecision =
 export type Role =
   | 'ADMIN'
   | 'SELLER';
+
+/**
+ * Las ventas cuentan solo pedidos aprobados, por la fecha en que llegaron al servidor.
+ * Los importes acumulados son Float porque pueden pasar el máximo de Int; siguen siendo centavos enteros.
+ */
+export type SalesReport = {
+  __typename?: 'SalesReport';
+  approvedCount: Scalars['Int']['output'];
+  approvedTotalCents: Scalars['Float']['output'];
+  /** Existencia actual, sin importar el periodo. Máximo 50, primero los que menos tienen. */
+  lowStockProducts: Array<Product>;
+  pendingCount: Scalars['Int']['output'];
+  pendingTotalCents: Scalars['Float']['output'];
+  /** Ventas por vendedor, de mayor a menor. */
+  sellers: Array<SellerSales>;
+  /** Los 5 productos con más piezas vendidas. */
+  topProducts: Array<ProductSales>;
+};
+
+export type SellerSales = {
+  __typename?: 'SellerSales';
+  orderCount: Scalars['Int']['output'];
+  seller: User;
+  totalCents: Scalars['Float']['output'];
+};
 
 /** No se modificó nada: el vendedor debe decidir. */
 export type StockMovementConflict = {
@@ -364,6 +413,7 @@ export type ResolversTypes = {
   CreateOrderResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CreateOrderResult']>;
   Customer: ResolverTypeWrapper<Customer>;
   DateTime: ResolverTypeWrapper<Scalars['DateTime']['output']>;
+  Float: ResolverTypeWrapper<Scalars['Float']['output']>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
   Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
@@ -378,11 +428,14 @@ export type ResolversTypes = {
   PageInfo: ResolverTypeWrapper<PageInfo>;
   Product: ResolverTypeWrapper<ProductModel>;
   ProductConnection: ResolverTypeWrapper<Omit<ProductConnection, 'nodes'> & { nodes: Array<ResolversTypes['Product']> }>;
+  ProductSales: ResolverTypeWrapper<Omit<ProductSales, 'product'> & { product: ResolversTypes['Product'] }>;
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
   RecordStockMovementInput: RecordStockMovementInput;
   RecordStockMovementResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['RecordStockMovementResult']>;
   ReviewDecision: ReviewDecision;
   Role: Role;
+  SalesReport: ResolverTypeWrapper<Omit<SalesReport, 'lowStockProducts' | 'sellers' | 'topProducts'> & { lowStockProducts: Array<ResolversTypes['Product']>, sellers: Array<ResolversTypes['SellerSales']>, topProducts: Array<ResolversTypes['ProductSales']> }>;
+  SellerSales: ResolverTypeWrapper<Omit<SellerSales, 'seller'> & { seller: ResolversTypes['User'] }>;
   StockMovementConflict: ResolverTypeWrapper<Omit<StockMovementConflict, 'product'> & { product: ResolversTypes['Product'] }>;
   StockMovementConflictReason: StockMovementConflictReason;
   StockMovementKind: StockMovementKind;
@@ -401,6 +454,7 @@ export type ResolversParentTypes = {
   CreateOrderResult: ResolversUnionTypes<ResolversParentTypes>['CreateOrderResult'];
   Customer: Customer;
   DateTime: Scalars['DateTime']['output'];
+  Float: Scalars['Float']['output'];
   ID: Scalars['ID']['output'];
   Int: Scalars['Int']['output'];
   Mutation: Record<PropertyKey, never>;
@@ -413,9 +467,12 @@ export type ResolversParentTypes = {
   PageInfo: PageInfo;
   Product: ProductModel;
   ProductConnection: Omit<ProductConnection, 'nodes'> & { nodes: Array<ResolversParentTypes['Product']> };
+  ProductSales: Omit<ProductSales, 'product'> & { product: ResolversParentTypes['Product'] };
   Query: Record<PropertyKey, never>;
   RecordStockMovementInput: RecordStockMovementInput;
   RecordStockMovementResult: ResolversUnionTypes<ResolversParentTypes>['RecordStockMovementResult'];
+  SalesReport: Omit<SalesReport, 'lowStockProducts' | 'sellers' | 'topProducts'> & { lowStockProducts: Array<ResolversParentTypes['Product']>, sellers: Array<ResolversParentTypes['SellerSales']>, topProducts: Array<ResolversParentTypes['ProductSales']> };
+  SellerSales: Omit<SellerSales, 'seller'> & { seller: ResolversParentTypes['User'] };
   StockMovementConflict: Omit<StockMovementConflict, 'product'> & { product: ResolversParentTypes['Product'] };
   StockMovementRecorded: Omit<StockMovementRecorded, 'product'> & { product: ResolversParentTypes['Product'] };
   String: Scalars['String']['output'];
@@ -462,6 +519,7 @@ export type OrderResolvers<ContextType = GraphQLContext, ParentType extends Reso
   items?: Resolver<Array<ResolversTypes['OrderItem']>, ParentType, ContextType>;
   number?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   placedAt?: Resolver<ResolversTypes['DateTime'], ParentType, ContextType>;
+  seller?: Resolver<ResolversTypes['User'], ParentType, ContextType>;
   status?: Resolver<ResolversTypes['OrderStatus'], ParentType, ContextType>;
   subtotalCents?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   taxCents?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -519,15 +577,39 @@ export type ProductConnectionResolvers<ContextType = GraphQLContext, ParentType 
   pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
 };
 
+export type ProductSalesResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ProductSales'] = ResolversParentTypes['ProductSales']> = {
+  product?: Resolver<ResolversTypes['Product'], ParentType, ContextType>;
+  quantity?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  subtotalCents?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+};
+
 export type QueryResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
   customers?: Resolver<Array<ResolversTypes['Customer']>, ParentType, ContextType>;
   me?: Resolver<ResolversTypes['User'], ParentType, ContextType>;
   orders?: Resolver<ResolversTypes['OrderConnection'], ParentType, ContextType, RequireFields<QueryOrdersArgs, 'first'>>;
+  ordersToReview?: Resolver<ResolversTypes['OrderConnection'], ParentType, ContextType, RequireFields<QueryOrdersToReviewArgs, 'first'>>;
   products?: Resolver<ResolversTypes['ProductConnection'], ParentType, ContextType, RequireFields<QueryProductsArgs, 'first'>>;
+  salesReport?: Resolver<ResolversTypes['SalesReport'], ParentType, ContextType, RequireFields<QuerySalesReportArgs, 'days'>>;
 };
 
 export type RecordStockMovementResultResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['RecordStockMovementResult'] = ResolversParentTypes['RecordStockMovementResult']> = {
   __resolveType: TypeResolveFn<'StockMovementConflict' | 'StockMovementRecorded', ParentType, ContextType>;
+};
+
+export type SalesReportResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['SalesReport'] = ResolversParentTypes['SalesReport']> = {
+  approvedCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  approvedTotalCents?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  lowStockProducts?: Resolver<Array<ResolversTypes['Product']>, ParentType, ContextType>;
+  pendingCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  pendingTotalCents?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  sellers?: Resolver<Array<ResolversTypes['SellerSales']>, ParentType, ContextType>;
+  topProducts?: Resolver<Array<ResolversTypes['ProductSales']>, ParentType, ContextType>;
+};
+
+export type SellerSalesResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['SellerSales'] = ResolversParentTypes['SellerSales']> = {
+  orderCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  seller?: Resolver<ResolversTypes['User'], ParentType, ContextType>;
+  totalCents?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
 };
 
 export type StockMovementConflictResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['StockMovementConflict'] = ResolversParentTypes['StockMovementConflict']> = {
@@ -564,8 +646,11 @@ export type Resolvers<ContextType = GraphQLContext> = {
   PageInfo?: PageInfoResolvers<ContextType>;
   Product?: ProductResolvers<ContextType>;
   ProductConnection?: ProductConnectionResolvers<ContextType>;
+  ProductSales?: ProductSalesResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
   RecordStockMovementResult?: RecordStockMovementResultResolvers<ContextType>;
+  SalesReport?: SalesReportResolvers<ContextType>;
+  SellerSales?: SellerSalesResolvers<ContextType>;
   StockMovementConflict?: StockMovementConflictResolvers<ContextType>;
   StockMovementRecorded?: StockMovementRecordedResolvers<ContextType>;
   User?: UserResolvers<ContextType>;

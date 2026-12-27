@@ -5,6 +5,7 @@ import { createDeviceService } from './application/devices.ts';
 import { createInventoryService } from './application/inventory.ts';
 import { createNotificationDispatcher } from './application/notification-dispatcher.ts';
 import { createOrderService } from './application/orders.ts';
+import { createReportService } from './application/reports.ts';
 import { env } from './env.ts';
 import type { Services } from './graphql/context.ts';
 import { createGraphQLServer } from './graphql/server.ts';
@@ -19,6 +20,7 @@ const services: Services = {
   orders: createOrderService(prisma),
   inventory: createInventoryService(prisma),
   devices: createDeviceService(prisma),
+  reports: createReportService(prisma),
 };
 
 const server = createGraphQLServer();

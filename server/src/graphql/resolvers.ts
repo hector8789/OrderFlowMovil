@@ -16,6 +16,8 @@ export const resolvers: Resolvers = {
       return context.services.catalog.customers();
     },
     orders: (_parent, args, context) => context.services.orders.list(requireUser(context), args),
+    ordersToReview: (_parent, args, context) => context.services.orders.listToReview(requireUser(context), args),
+    salesReport: (_parent, { days }, context) => context.services.reports.sales(requireUser(context), days),
   },
 
   Mutation: {

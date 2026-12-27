@@ -7,6 +7,10 @@ type Query {
   customers: [Customer!]!
   "Un vendedor ve sus pedidos; un administrador ve todos."
   orders(first: Int! = 20, after: String): OrderConnection!
+  "Pedidos por aprobar, del más antiguo al más reciente. Solo para administradores."
+  ordersToReview(first: Int! = 20, after: String): OrderConnection!
+  "Resumen de los últimos `days` días (1 a 366). Solo para administradores."
+  salesReport(days: Int! = 30): SalesReport!
 }
 
 type Mutation {
@@ -105,6 +109,7 @@ type Order {
   number: Int!
   status: OrderStatus!
   customer: Customer!
+  seller: User!
   items: [OrderItem!]!
   subtotalCents: Int!
   taxCents: Int!
@@ -200,4 +205,34 @@ enum StockMovementConflictReason {
   INSUFFICIENT_STOCK
   "La existencia cambió desde que se hizo el conteo."
   STOCK_CHANGED
+}
+
+"""
+Las ventas cuentan solo pedidos aprobados, por la fecha en que llegaron al servidor.
+Los importes acumulados son Float porque pueden pasar el máximo de Int; siguen siendo centavos enteros.
+"""
+type SalesReport {
+  approvedCount: Int!
+  approvedTotalCents: Float!
+  pendingCount: Int!
+  pendingTotalCents: Float!
+  "Los 5 productos con más piezas vendidas."
+  topProducts: [ProductSales!]!
+  "Ventas por vendedor, de mayor a menor."
+  sellers: [SellerSales!]!
+  "Existencia actual, sin importar el periodo. Máximo 50, primero los que menos tienen."
+  lowStockProducts: [Product!]!
+}
+
+type ProductSales {
+  product: Product!
+  quantity: Int!
+  "Sin impuestos."
+  subtotalCents: Float!
+}
+
+type SellerSales {
+  seller: User!
+  orderCount: Int!
+  totalCents: Float!
 }

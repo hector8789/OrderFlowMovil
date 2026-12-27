@@ -1,7 +1,8 @@
 import type { User } from '../domain/models.ts';
 import type { Db } from './prisma.ts';
 
-const publicFields = { id: true, name: true, email: true, role: true } as const;
+/** Todo menos la contraseña. */
+export const publicFields = { id: true, name: true, email: true, role: true } as const;
 
 export const createUserRepository = (db: Db) => ({
   findById(id: string): Promise<User | null> {

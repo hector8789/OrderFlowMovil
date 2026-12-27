@@ -10,6 +10,7 @@ import { createCatalogRepository } from '../persistence/catalog-repository.ts';
 import { lockIdempotencyKey } from '../persistence/idempotency.ts';
 import { createNotificationRepository } from '../persistence/notification-repository.ts';
 import { createOrderRepository } from '../persistence/order-repository.ts';
+import { requireAdmin } from './authorization.ts';
 import { enqueueLowStockAlerts } from './low-stock.ts';
 import { parsePageRequest, type PageRequest } from './page-request.ts';
 
@@ -132,9 +133,15 @@ export function createOrderService(prisma: PrismaClient) {
       );
     },
 
+    listToReview(user: User, request: PageRequest): Promise<Page<Order>> {
+      requireAdmin(user);
+      const { first, afterId } = parsePageRequest(request);
+      return createOrderRepository(prisma).listPending(first, afterId);
+    },
+
     /** Repetir la misma decisión no hace nada; cambiar una ya tomada es un error. */
     async review(user: User, id: string, decision: ReviewDecision): Promise<Order> {
-      if (user.role !== 'ADMIN') throw new DomainError('FORBIDDEN', 'Solo un administrador puede revisar pedidos');
+      requireAdmin(user);
       if (!z.uuid().safeParse(id).success) throw new DomainError('BAD_USER_INPUT', 'Id de pedido inválido');
       const status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
 

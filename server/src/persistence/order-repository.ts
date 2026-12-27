@@ -2,6 +2,7 @@ import type { Order, OrderStatus, Page } from '../domain/models.ts';
 import type { Totals } from '../domain/pricing.ts';
 import { cursorArgs, toPage } from './pagination.ts';
 import type { Db } from './prisma.ts';
+import { publicFields } from './user-repository.ts';
 
 export interface NewOrder extends Totals {
   id: string;
@@ -14,6 +15,7 @@ export interface NewOrder extends Totals {
 
 const withRelations = {
   customer: true,
+  seller: { select: publicFields },
   items: { include: { product: { include: { category: true } } }, orderBy: { product: { name: 'asc' } } },
 } as const;
 
@@ -60,6 +62,17 @@ export const createOrderRepository = (db: Db) => ({
         userId,
       })),
     });
+  },
+
+  /** Primero los que llevan más tiempo esperando. */
+  async listPending(first: number, afterId: string | null): Promise<Page<Order>> {
+    const rows = await db.order.findMany({
+      where: { status: 'PENDING' },
+      include: withRelations,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      ...cursorArgs(first, afterId),
+    });
+    return toPage(rows, first);
   },
 
   /** Descuenta existencias, registra los movimientos e inserta el pedido. Requiere una transacción. */

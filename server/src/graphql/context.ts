@@ -3,6 +3,7 @@ import type { CatalogService } from '../application/catalog.ts';
 import type { DeviceService } from '../application/devices.ts';
 import type { InventoryService } from '../application/inventory.ts';
 import type { OrderService } from '../application/orders.ts';
+import type { ReportService } from '../application/reports.ts';
 import { DomainError } from '../domain/errors.ts';
 import type { User } from '../domain/models.ts';
 
@@ -12,6 +13,7 @@ export interface Services {
   orders: OrderService;
   inventory: InventoryService;
   devices: DeviceService;
+  reports: ReportService;
 }
 
 export interface GraphQLContext {
