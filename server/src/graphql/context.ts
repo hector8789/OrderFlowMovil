@@ -1,6 +1,7 @@
 import type { AuthService } from '../application/auth.ts';
 import type { CatalogService } from '../application/catalog.ts';
 import type { DeviceService } from '../application/devices.ts';
+import type { ImageService } from '../application/images.ts';
 import type { InventoryService } from '../application/inventory.ts';
 import type { OrderService } from '../application/orders.ts';
 import type { ReportService } from '../application/reports.ts';
@@ -14,6 +15,7 @@ export interface Services {
   inventory: InventoryService;
   devices: DeviceService;
   reports: ReportService;
+  images: ImageService;
 }
 
 export interface GraphQLContext {

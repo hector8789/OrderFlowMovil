@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createAuthService } from '../src/application/auth.ts';
 import { createCatalogService } from '../src/application/catalog.ts';
 import { createDeviceService } from '../src/application/devices.ts';
+import { createImageService, type ImageStorage } from '../src/application/images.ts';
 import { createInventoryService } from '../src/application/inventory.ts';
 import { createOrderService } from '../src/application/orders.ts';
 import { createReportService } from '../src/application/reports.ts';
@@ -13,6 +14,14 @@ import { createPrisma } from '../src/persistence/prisma.ts';
 import { testDatabaseUrl } from './test-database.ts';
 
 export const prisma = createPrisma(testDatabaseUrl());
+/** Almacén en memoria. */
+export const storedImages = new Map<string, Buffer>();
+const imageStorage: ImageStorage = {
+  save: async (key, content) => void storedImages.set(key, content),
+  remove: async (key) => void storedImages.delete(key),
+  urlFor: (key) => `/images/${key}`,
+};
+
 export const services: Services = {
   auth: createAuthService(prisma, { secret: 'secreto-solo-para-pruebas-automatizadas', expiresIn: '1h' }),
   catalog: createCatalogService(prisma),
@@ -20,8 +29,9 @@ export const services: Services = {
   inventory: createInventoryService(prisma),
   devices: createDeviceService(prisma),
   reports: createReportService(prisma),
+  images: createImageService(prisma, imageStorage),
 };
-const server = createGraphQLServer();
+export const server = createGraphQLServer();
 
 export async function execute(user: User | null, query: string, variables: Record<string, unknown> = {}) {
   const response = await server.executeOperation({ query, variables }, { contextValue: { user, services } });

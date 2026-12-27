@@ -20,6 +20,10 @@ export const resolvers: Resolvers = {
     salesReport: (_parent, { days }, context) => context.services.reports.sales(requireUser(context), days),
   },
 
+  Product: {
+    imageUrl: ({ imageKey }, _args, { services }) => (imageKey ? services.images.urlFor(imageKey) : null),
+  },
+
   Mutation: {
     login: (_parent, { email, password }, { services }) => services.auth.login(email, password),
     createOrder: async (_parent, { input }, context) => {

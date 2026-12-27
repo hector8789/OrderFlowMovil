@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { ApolloServer } from '@apollo/server';
+import { ApolloServer, type ApolloServerPlugin } from '@apollo/server';
 import { unwrapResolverError } from '@apollo/server/errors';
 import { DomainError } from '../domain/errors.ts';
 import type { GraphQLContext } from './context.ts';
@@ -7,10 +7,11 @@ import { resolvers } from './resolvers.ts';
 
 const typeDefs = readFileSync(new URL('../../schema.graphql', import.meta.url), 'utf8');
 
-export function createGraphQLServer(): ApolloServer<GraphQLContext> {
+export function createGraphQLServer(plugins: ApolloServerPlugin[] = []): ApolloServer<GraphQLContext> {
   return new ApolloServer<GraphQLContext>({
     typeDefs,
     resolvers,
+    plugins,
     includeStacktraceInErrorResponses: false,
     formatError(formatted, error) {
       const cause = unwrapResolverError(error);

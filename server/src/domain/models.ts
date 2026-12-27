@@ -25,6 +25,7 @@ export interface Product {
   stock: number;
   lowStockThreshold: number;
   active: boolean;
+  imageKey: string | null;
   category: Category;
 }
 

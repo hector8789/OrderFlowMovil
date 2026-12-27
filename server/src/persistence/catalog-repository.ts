@@ -21,6 +21,14 @@ export const createCatalogRepository = (db: Db) => ({
     return (await db.customer.count({ where: { id } })) > 0;
   },
 
+  findProduct(id: string): Promise<Product | null> {
+    return db.product.findUnique({ where: { id }, include: { category: true } });
+  },
+
+  setImage(id: string, imageKey: string): Promise<Product> {
+    return db.product.update({ where: { id }, data: { imageKey }, include: { category: true } });
+  },
+
   /**
    * Lee productos y bloquea sus filas hasta el final de la transacción.
    * El orden por id evita interbloqueos entre pedidos que comparten productos.

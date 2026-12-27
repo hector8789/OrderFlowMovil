@@ -179,6 +179,11 @@ export type Product = {
   barcode: Scalars['String']['output'];
   category: Category;
   id: Scalars['ID']['output'];
+  /**
+   * Foto en WebP de hasta 800 px. Puede ser una ruta relativa a este servidor.
+   * Se sube con `POST /products/:id/image`.
+   */
+  imageUrl?: Maybe<Scalars['String']['output']>;
   /** Existencia desde la cual se considera que queda poco. */
   lowStockThreshold: Scalars['Int']['output'];
   name: Scalars['String']['output'];
@@ -564,6 +569,7 @@ export type ProductResolvers<ContextType = GraphQLContext, ParentType extends Re
   barcode?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   category?: Resolver<ResolversTypes['Category'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  imageUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   lowStockThreshold?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   priceCents?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;

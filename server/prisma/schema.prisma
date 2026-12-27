@@ -61,6 +61,8 @@ model Product {
   /// Al bajar a esta cantidad se avisa al equipo.
   lowStockThreshold Int             @default(10)
   active            Boolean         @default(true)
+  /// Nombre del archivo en el almacén de imágenes. La URL se arma al consultar.
+  imageKey          String?
   categoryId        String          @db.Uuid
   category          Category        @relation(fields: [categoryId], references: [id])
   updatedAt         DateTime        @updatedAt

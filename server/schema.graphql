@@ -68,6 +68,11 @@ type Product {
   stock: Int!
   "Existencia desde la cual se considera que queda poco."
   lowStockThreshold: Int!
+  """
+  Foto en WebP de hasta 800 px. Puede ser una ruta relativa a este servidor.
+  Se sube con `POST /products/:id/image`.
+  """
+  imageUrl: String
   category: Category!
 }
 
