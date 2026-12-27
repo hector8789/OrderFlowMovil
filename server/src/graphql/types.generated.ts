@@ -61,6 +61,8 @@ export type Mutation = {
    */
   createOrder: CreateOrderResult;
   login: AuthPayload;
+  /** Registra una entrada, una merma o un conteo físico. Idempotente por `input.id`. */
+  recordStockMovement: RecordStockMovementResult;
 };
 
 
@@ -72,6 +74,11 @@ export type MutationCreateOrderArgs = {
 export type MutationLoginArgs = {
   email: Scalars['String']['input'];
   password: Scalars['String']['input'];
+};
+
+
+export type MutationRecordStockMovementArgs = {
+  input: RecordStockMovementInput;
 };
 
 export type Order = {
@@ -183,9 +190,48 @@ export type QueryProductsArgs = {
   first?: Scalars['Int']['input'];
 };
 
+export type RecordStockMovementInput = {
+  /** Obligatorio en COUNT: existencia que veía quien contó. Si ya no es esa, hay conflicto. */
+  expectedStock?: InputMaybe<Scalars['Int']['input']>;
+  /** UUID generado en el dispositivo. Es la clave de idempotencia. */
+  id: Scalars['ID']['input'];
+  kind: StockMovementKind;
+  productId: Scalars['ID']['input'];
+  quantity: Scalars['Int']['input'];
+  recordedAt: Scalars['DateTime']['input'];
+};
+
+export type RecordStockMovementResult = StockMovementConflict | StockMovementRecorded;
+
 export type Role =
   | 'ADMIN'
   | 'SELLER';
+
+/** No se modificó nada: el vendedor debe decidir. */
+export type StockMovementConflict = {
+  __typename?: 'StockMovementConflict';
+  product: Product;
+  reason: StockMovementConflictReason;
+};
+
+export type StockMovementConflictReason =
+  /** La merma es mayor que la existencia. */
+  | 'INSUFFICIENT_STOCK'
+  /** La existencia cambió desde que se hizo el conteo. */
+  | 'STOCK_CHANGED';
+
+export type StockMovementKind =
+  /** Conteo físico: la existencia pasa a ser `quantity`. */
+  | 'COUNT'
+  /** Merma, daño o robo: resta `quantity`. */
+  | 'LOSS'
+  /** Llegó mercancía: suma `quantity`. */
+  | 'RECEIPT';
+
+export type StockMovementRecorded = {
+  __typename?: 'StockMovementRecorded';
+  product: Product;
+};
 
 export type User = {
   __typename?: 'User';
@@ -270,6 +316,10 @@ export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = {
     | ( Omit<OrderConflict, 'issues'> & { issues: Array<_RefType['OrderIssue']> } )
     | ( Omit<OrderPlaced, 'order'> & { order: _RefType['Order'] } )
   ;
+  RecordStockMovementResult:
+    | ( Omit<StockMovementConflict, 'product'> & { product: _RefType['Product'] } )
+    | ( Omit<StockMovementRecorded, 'product'> & { product: _RefType['Product'] } )
+  ;
 };
 
 
@@ -298,7 +348,13 @@ export type ResolversTypes = {
   Product: ResolverTypeWrapper<ProductModel>;
   ProductConnection: ResolverTypeWrapper<Omit<ProductConnection, 'nodes'> & { nodes: Array<ResolversTypes['Product']> }>;
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
+  RecordStockMovementInput: RecordStockMovementInput;
+  RecordStockMovementResult: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['RecordStockMovementResult']>;
   Role: Role;
+  StockMovementConflict: ResolverTypeWrapper<Omit<StockMovementConflict, 'product'> & { product: ResolversTypes['Product'] }>;
+  StockMovementConflictReason: StockMovementConflictReason;
+  StockMovementKind: StockMovementKind;
+  StockMovementRecorded: ResolverTypeWrapper<Omit<StockMovementRecorded, 'product'> & { product: ResolversTypes['Product'] }>;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
   User: ResolverTypeWrapper<UserModel>;
 };
@@ -326,6 +382,10 @@ export type ResolversParentTypes = {
   Product: ProductModel;
   ProductConnection: Omit<ProductConnection, 'nodes'> & { nodes: Array<ResolversParentTypes['Product']> };
   Query: Record<PropertyKey, never>;
+  RecordStockMovementInput: RecordStockMovementInput;
+  RecordStockMovementResult: ResolversUnionTypes<ResolversParentTypes>['RecordStockMovementResult'];
+  StockMovementConflict: Omit<StockMovementConflict, 'product'> & { product: ResolversParentTypes['Product'] };
+  StockMovementRecorded: Omit<StockMovementRecorded, 'product'> & { product: ResolversParentTypes['Product'] };
   String: Scalars['String']['output'];
   User: UserModel;
 };
@@ -357,6 +417,7 @@ export interface DateTimeScalarConfig extends GraphQLScalarTypeConfig<ResolversT
 export type MutationResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = {
   createOrder?: Resolver<ResolversTypes['CreateOrderResult'], ParentType, ContextType, RequireFields<MutationCreateOrderArgs, 'input'>>;
   login?: Resolver<ResolversTypes['AuthPayload'], ParentType, ContextType, RequireFields<MutationLoginArgs, 'email' | 'password'>>;
+  recordStockMovement?: Resolver<ResolversTypes['RecordStockMovementResult'], ParentType, ContextType, RequireFields<MutationRecordStockMovementArgs, 'input'>>;
 };
 
 export type OrderResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Order'] = ResolversParentTypes['Order']> = {
@@ -429,6 +490,21 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   products?: Resolver<ResolversTypes['ProductConnection'], ParentType, ContextType, RequireFields<QueryProductsArgs, 'first'>>;
 };
 
+export type RecordStockMovementResultResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['RecordStockMovementResult'] = ResolversParentTypes['RecordStockMovementResult']> = {
+  __resolveType: TypeResolveFn<'StockMovementConflict' | 'StockMovementRecorded', ParentType, ContextType>;
+};
+
+export type StockMovementConflictResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['StockMovementConflict'] = ResolversParentTypes['StockMovementConflict']> = {
+  product?: Resolver<ResolversTypes['Product'], ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['StockMovementConflictReason'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type StockMovementRecordedResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['StockMovementRecorded'] = ResolversParentTypes['StockMovementRecorded']> = {
+  product?: Resolver<ResolversTypes['Product'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
 export type UserResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['User'] = ResolversParentTypes['User']> = {
   email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -453,6 +529,9 @@ export type Resolvers<ContextType = GraphQLContext> = {
   Product?: ProductResolvers<ContextType>;
   ProductConnection?: ProductConnectionResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
+  RecordStockMovementResult?: RecordStockMovementResultResolvers<ContextType>;
+  StockMovementConflict?: StockMovementConflictResolvers<ContextType>;
+  StockMovementRecorded?: StockMovementRecordedResolvers<ContextType>;
   User?: UserResolvers<ContextType>;
 };
 

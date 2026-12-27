@@ -19,6 +19,13 @@ enum OrderStatus {
   REJECTED
 }
 
+enum StockMovementReason {
+  ORDER
+  RECEIPT
+  LOSS
+  COUNT
+}
+
 model User {
   id             String          @id @default(uuid()) @db.Uuid
   email          String          @unique
@@ -103,15 +110,21 @@ model OrderItem {
 
 /// Bitácora de inventario: cada cambio de existencias deja rastro.
 model StockMovement {
-  id        String   @id @default(uuid()) @db.Uuid
-  productId String   @db.Uuid
-  product   Product  @relation(fields: [productId], references: [id])
-  delta     Int
-  orderId   String?  @db.Uuid
-  order     Order?   @relation(fields: [orderId], references: [id])
-  userId    String   @db.Uuid
-  user      User     @relation(fields: [userId], references: [id])
-  createdAt DateTime @default(now())
+  /// En los movimientos capturados a mano lo genera el teléfono, igual que en Order.
+  id          String              @id @default(uuid()) @db.Uuid
+  reason      StockMovementReason
+  productId   String              @db.Uuid
+  product     Product             @relation(fields: [productId], references: [id])
+  delta       Int
+  orderId     String?             @db.Uuid
+  order       Order?              @relation(fields: [orderId], references: [id])
+  userId      String              @db.Uuid
+  user        User                @relation(fields: [userId], references: [id])
+  /// Solo en movimientos capturados a mano. Ver Order.requestHash.
+  requestHash String?
+  /// Cuándo ocurrió según el teléfono, quizá sin conexión.
+  recordedAt  DateTime            @default(now())
+  createdAt   DateTime            @default(now())
 
   @@index([productId, createdAt])
 }

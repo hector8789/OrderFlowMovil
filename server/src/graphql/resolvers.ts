@@ -26,5 +26,11 @@ export const resolvers: Resolvers = {
         ? { __typename: 'OrderPlaced', order: result.order }
         : { __typename: 'OrderConflict', issues: result.issues };
     },
+    recordStockMovement: async (_parent, { input }, context) => {
+      const result = await context.services.inventory.record(requireUser(context), input);
+      return result.kind === 'recorded'
+        ? { __typename: 'StockMovementRecorded', product: result.product }
+        : { __typename: 'StockMovementConflict', reason: result.reason, product: result.product };
+    },
   },
 };

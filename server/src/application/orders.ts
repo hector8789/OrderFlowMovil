@@ -6,6 +6,7 @@ import { findOrderIssues, type OrderIssue } from '../domain/order-policy.ts';
 import { calculateTotals } from '../domain/pricing.ts';
 import type { PrismaClient } from '../generated/prisma/client.ts';
 import { createCatalogRepository } from '../persistence/catalog-repository.ts';
+import { lockIdempotencyKey } from '../persistence/idempotency.ts';
 import { createOrderRepository } from '../persistence/order-repository.ts';
 import { parsePageRequest, type PageRequest } from './page-request.ts';
 
@@ -68,7 +69,7 @@ export function createOrderService(prisma: PrismaClient) {
           const orders = createOrderRepository(tx);
           const catalog = createCatalogRepository(tx);
 
-          await orders.lockOrderId(input.id);
+          await lockIdempotencyKey(tx, input.id);
           const existing = await orders.findById(input.id);
           if (existing) {
             if (existing.sellerId !== user.id) {

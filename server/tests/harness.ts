@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createAuthService } from '../src/application/auth.ts';
 import { createCatalogService } from '../src/application/catalog.ts';
+import { createInventoryService } from '../src/application/inventory.ts';
 import { createOrderService } from '../src/application/orders.ts';
 import { hashPassword } from '../src/application/passwords.ts';
 import type { User } from '../src/domain/models.ts';
@@ -14,6 +15,7 @@ export const services: Services = {
   auth: createAuthService(prisma, { secret: 'secreto-solo-para-pruebas-automatizadas', expiresIn: '1h' }),
   catalog: createCatalogService(prisma),
   orders: createOrderService(prisma),
+  inventory: createInventoryService(prisma),
 };
 const server = createGraphQLServer();
 

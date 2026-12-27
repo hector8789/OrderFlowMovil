@@ -18,11 +18,6 @@ const withRelations = {
 } as const;
 
 export const createOrderRepository = (db: Db) => ({
-  /** Serializa los reintentos simultáneos del mismo pedido. Se libera al terminar la transacción. */
-  async lockOrderId(id: string): Promise<void> {
-    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`;
-  },
-
   findById(id: string): Promise<(Order & { requestHash: string }) | null> {
     return db.order.findUnique({ where: { id }, include: withRelations });
   },
@@ -48,6 +43,7 @@ export const createOrderRepository = (db: Db) => ({
         items: { create: items },
         stockMovements: {
           create: items.map(({ productId, quantity }) => ({
+            reason: 'ORDER' as const,
             productId,
             delta: -quantity,
             userId: order.sellerId,

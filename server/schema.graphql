@@ -17,6 +17,8 @@ type Mutation {
   sin volver a descontar existencias.
   """
   createOrder(input: CreateOrderInput!): CreateOrderResult!
+  "Registra una entrada, una merma o un conteo físico. Idempotente por `input.id`."
+  recordStockMovement(input: RecordStockMovementInput!): RecordStockMovementResult!
 }
 
 enum Role {
@@ -143,4 +145,43 @@ type OrderIssue {
   "Estado actual del producto, con su existencia y precio vigentes."
   product: Product!
   requestedQuantity: Int!
+}
+
+enum StockMovementKind {
+  "Llegó mercancía: suma `quantity`."
+  RECEIPT
+  "Merma, daño o robo: resta `quantity`."
+  LOSS
+  "Conteo físico: la existencia pasa a ser `quantity`."
+  COUNT
+}
+
+input RecordStockMovementInput {
+  "UUID generado en el dispositivo. Es la clave de idempotencia."
+  id: ID!
+  productId: ID!
+  kind: StockMovementKind!
+  quantity: Int!
+  "Obligatorio en COUNT: existencia que veía quien contó. Si ya no es esa, hay conflicto."
+  expectedStock: Int
+  recordedAt: DateTime!
+}
+
+union RecordStockMovementResult = StockMovementRecorded | StockMovementConflict
+
+type StockMovementRecorded {
+  product: Product!
+}
+
+"No se modificó nada: el vendedor debe decidir."
+type StockMovementConflict {
+  reason: StockMovementConflictReason!
+  product: Product!
+}
+
+enum StockMovementConflictReason {
+  "La merma es mayor que la existencia."
+  INSUFFICIENT_STOCK
+  "La existencia cambió desde que se hizo el conteo."
+  STOCK_CHANGED
 }
