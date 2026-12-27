@@ -2,6 +2,7 @@ import { ApolloClient, HttpLink } from '@apollo/client';
 import { createCache } from '@/apollo/client';
 import { CATALOG_PAGE, createSalesApi } from '@/apollo/sales-api';
 import { ProductsQuery } from '@/graphql/operations';
+import type { PushPermission, PushService } from '@/notifications/push-service';
 import type { Session } from '@/session/session';
 import { createKvStore } from '@/storage/kv-store';
 import type { SqlDatabase } from '@/storage/sql-database';
@@ -26,12 +27,13 @@ class FakeServer {
   loseNextOrderResponse = false;
   readonly orders = new Map<string, number>();
   readonly tokens = new Set<string>();
+  readonly devices = new Set<string>();
 
   fetch = async (_input: unknown, init?: RequestInit): Promise<Response> => {
     if (!this.reachable) throw new TypeError('Network request failed');
     const { operationName, variables } = JSON.parse(String(init?.body)) as {
       operationName: string;
-      variables: { input: FakeInput };
+      variables: { input: FakeInput; token: string };
     };
     this.tokens.add(new Headers(init?.headers).get('authorization') ?? '');
     const data = this.resolve(operationName, variables);
@@ -45,7 +47,7 @@ class FakeServer {
   private product() {
     return {
       __typename: 'Product', id: 'coffee', sku: 'OF-1', barcode: '1', name: 'Café', priceCents: 1000, taxRateBps: 1600,
-      stock: this.stock, category: { __typename: 'Category', id: 'drinks', name: 'Bebidas' },
+      stock: this.stock, lowStockThreshold: 10, category: { __typename: 'Category', id: 'drinks', name: 'Bebidas' },
     };
   }
 
@@ -57,7 +59,7 @@ class FakeServer {
     };
   }
 
-  private resolve(operation: string, { input }: { input: FakeInput }) {
+  private resolve(operation: string, { input, token }: { input: FakeInput; token: string }) {
     const pageInfo = { __typename: 'PageInfo', hasNextPage: false, endCursor: null };
     switch (operation) {
       case 'Products':
@@ -89,6 +91,12 @@ class FakeServer {
             : { __typename: 'StockMovementRecorded', product: this.product() },
         };
       }
+      case 'RegisterPushDevice':
+        this.devices.add(token);
+        return { registerPushDevice: true };
+      case 'UnregisterPushDevice':
+        this.devices.delete(token);
+        return { unregisterPushDevice: true };
       default:
         throw new Error(`Operación no simulada: ${operation}`);
     }
@@ -97,7 +105,19 @@ class FakeServer {
 
 const session: Session = { token: 'token-ana', user: { id: 'ana', name: 'Ana', email: 'ana@test.mx', role: 'SELLER' } };
 
-async function startApp(db: SqlDatabase, server: FakeServer) {
+class FakePush implements PushService {
+  permission: PushPermission = 'undecided';
+  open: (path: string) => void = () => {};
+  getPermission = async () => this.permission;
+  requestPermission = async (): Promise<PushPermission> => (this.permission = 'granted');
+  getToken = async () => 'ExponentPushToken[ana]';
+  watch: PushService['watch'] = ({ onOpen }) => {
+    this.open = onOpen;
+    return () => {};
+  };
+}
+
+async function startApp(db: SqlDatabase, server: FakeServer, pushService: PushService = new FakePush()) {
   const cache = createCache();
   const client = new ApolloClient({ cache, link: new HttpLink({ uri: 'http://test/', fetch: server.fetch as typeof fetch }) });
   let nextId = 0;
@@ -108,6 +128,7 @@ async function startApp(db: SqlDatabase, server: FakeServer) {
     client,
     api: createSalesApi(client),
     sessionStorage: { load: async () => session, save: async () => {}, clear: async () => {} },
+    pushService,
     newId: () => `draft-${++nextId}`,
   });
   return { services, cache };
@@ -205,4 +226,45 @@ test('un conteo sin conexión no borra lo que otro vendió: pide confirmar', asy
   await settled(app.services);
   expect(app.services.outbox.get()).toEqual([]);
   expect(cachedStock(app.services)).toBe(9);
+});
+
+describe('avisos push', () => {
+  let phone: FakePush;
+  beforeEach(async () => {
+    app.services.sync.stop();
+    await app.cache.flush();
+    phone = new FakePush();
+    app = await startApp(openTestDatabase(), server, phone);
+    await settled(app.services);
+  });
+
+  test('registra el teléfono solo después del permiso y lo da de baja al cerrar sesión', async () => {
+    expect(server.devices.size).toBe(0);
+    await app.services.enableNotifications();
+    await settled(app.services);
+    expect([...server.devices]).toEqual(['ExponentPushToken[ana]']);
+
+    await app.services.signOut();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(server.devices.size).toBe(0);
+  });
+
+  test('si el teléfono no puede obtener su token, la sincronización sigue funcionando', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    phone.getToken = () => Promise.reject(new Error('sin servicio'));
+    await app.services.enableNotifications();
+    await settled(app.services);
+    expect(app.services.sync.get().phase).toBe('idle');
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  test('solo abre rutas conocidas', () => {
+    app.services.push.watch(() => {});
+    phone.open('https://ejemplo.com');
+    phone.open('/login');
+    expect(app.services.push.openedPath.get()).toBeNull();
+    phone.open('/inventory/0b5d4e');
+    expect(app.services.push.openedPath.get()).toBe('/inventory/0b5d4e');
+  });
 });

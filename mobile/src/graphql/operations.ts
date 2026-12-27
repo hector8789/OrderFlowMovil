@@ -23,6 +23,7 @@ export const ProductFields = graphql(`
     priceCents
     taxRateBps
     stock
+    lowStockThreshold
     category {
       id
       name
@@ -129,5 +130,17 @@ export const RecordStockMovementMutation = graphql(`
         }
       }
     }
+  }
+`);
+
+export const RegisterPushDeviceMutation = graphql(`
+  mutation RegisterPushDevice($token: String!) {
+    registerPushDevice(token: $token)
+  }
+`);
+
+export const UnregisterPushDeviceMutation = graphql(`
+  mutation UnregisterPushDevice($token: String!) {
+    unregisterPushDevice(token: $token)
   }
 `);

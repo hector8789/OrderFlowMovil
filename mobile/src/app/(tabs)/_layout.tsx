@@ -1,5 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter, type Href } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useServices } from '@/state/app-provider';
@@ -13,9 +15,18 @@ const icon =
   ({ color, size }: { color: unknown; size: number }) => <Ionicons name={name} color={color as string} size={size} />;
 
 export default function TabsLayout() {
-  const { cart, outbox } = useServices();
+  const router = useRouter();
+  const { cart, outbox, push } = useServices();
   const cartCount = Object.keys(useStore(cart).quantities).length;
   const unsentCount = useStore(outbox).length;
+
+  // Aquí, y no en la raíz, porque estas pantallas solo existen con sesión iniciada.
+  const openedPath = useStore(push.openedPath);
+  useEffect(() => {
+    if (!openedPath) return;
+    push.openedPath.set(null);
+    router.push(openedPath as Href);
+  }, [openedPath, push, router]);
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.surface }}>

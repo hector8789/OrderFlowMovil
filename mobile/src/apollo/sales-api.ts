@@ -10,6 +10,8 @@ import {
   OrdersQuery,
   ProductsQuery,
   RecordStockMovementMutation,
+  RegisterPushDeviceMutation,
+  UnregisterPushDeviceMutation,
 } from '@/graphql/operations';
 import type { Session } from '@/session/session';
 import type { DrainResult, SendOutcome } from '@/sync/sync-engine';
@@ -44,7 +46,7 @@ export function classifyError(error: unknown): FailedOutcome {
   return { kind: 'unreachable', message: 'No se pudo contactar al servidor' };
 }
 
-const requestContext = (session: Session, signal: AbortSignal) => ({
+const requestContext = (session: Session, signal?: AbortSignal) => ({
   // El token viaja explícito en cada petición: un envío en curso no puede
   // terminar usando la sesión de quien entró después.
   headers: { authorization: `Bearer ${session.token}` },
@@ -144,6 +146,24 @@ export function createSalesApi(client: ApolloClient) {
       });
       if (!data) throw new Error('Respuesta de inicio de sesión vacía');
       return data.login;
+    },
+
+    async registerPushDevice(session: Session, token: string, signal: AbortSignal): Promise<void> {
+      await client.mutate({
+        mutation: RegisterPushDeviceMutation,
+        context: requestContext(session, signal),
+        variables: { token },
+        fetchPolicy: 'no-cache',
+      });
+    },
+
+    async unregisterPushDevice(session: Session, token: string): Promise<void> {
+      await client.mutate({
+        mutation: UnregisterPushDeviceMutation,
+        context: requestContext(session),
+        variables: { token },
+        fetchPolicy: 'no-cache',
+      });
     },
 
     /** Envía una operación de la cola y traduce la respuesta a lo que la cola debe hacer. */

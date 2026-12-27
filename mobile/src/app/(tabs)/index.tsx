@@ -10,8 +10,6 @@ import { FullScreenMessage } from '@/ui/full-screen-message';
 import { QuantityStepper } from '@/ui/quantity-stepper';
 import { colors, radius, space, TOUCH_SIZE } from '@/ui/theme';
 
-const LOW_STOCK = 10;
-
 export default function CatalogScreen() {
   const router = useRouter();
   const { cart, sync } = useServices();
@@ -117,7 +115,7 @@ interface ProductRowProps {
 }
 
 function ProductRow({ product, quantity, onChange, onOpenInventory }: ProductRowProps) {
-  const { name, sku, priceCents, available } = product;
+  const { name, sku, priceCents, available, lowStockThreshold } = product;
   return (
     <View style={styles.product}>
       <Pressable
@@ -130,7 +128,7 @@ function ProductRow({ product, quantity, onChange, onOpenInventory }: ProductRow
         <Text style={styles.sku}>{sku}</Text>
         <View style={styles.productNumbers}>
           <Text style={styles.price}>{formatMoney(priceCents)}</Text>
-          <Text style={[styles.stock, available <= LOW_STOCK && styles.stockLow]}>
+          <Text style={[styles.stock, available <= lowStockThreshold && styles.stockLow]}>
             {formatAvailability(available)}
           </Text>
         </View>

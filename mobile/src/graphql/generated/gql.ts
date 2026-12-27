@@ -15,23 +15,27 @@ import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-
  */
 type Documents = {
     "\n  mutation Login($email: String!, $password: String!) {\n    login(email: $email, password: $password) {\n      token\n      user {\n        id\n        name\n        email\n        role\n      }\n    }\n  }\n": typeof types.LoginDocument,
-    "\n  fragment ProductFields on Product {\n    id\n    sku\n    barcode\n    name\n    priceCents\n    taxRateBps\n    stock\n    category {\n      id\n      name\n    }\n  }\n": typeof types.ProductFieldsFragmentDoc,
+    "\n  fragment ProductFields on Product {\n    id\n    sku\n    barcode\n    name\n    priceCents\n    taxRateBps\n    stock\n    lowStockThreshold\n    category {\n      id\n      name\n    }\n  }\n": typeof types.ProductFieldsFragmentDoc,
     "\n  fragment OrderFields on Order {\n    id\n    number\n    status\n    totalCents\n    placedAt\n    createdAt\n    customer {\n      id\n      name\n    }\n    items {\n      id\n      quantity\n      product {\n        id\n        name\n        stock\n      }\n    }\n  }\n": typeof types.OrderFieldsFragmentDoc,
     "\n  query Products($first: Int!, $after: String) {\n    products(first: $first, after: $after) {\n      nodes {\n        ...ProductFields\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.ProductsDocument,
     "\n  query Customers {\n    customers {\n      id\n      name\n      taxId\n    }\n  }\n": typeof types.CustomersDocument,
     "\n  query Orders($first: Int!) {\n    orders(first: $first) {\n      nodes {\n        ...OrderFields\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.OrdersDocument,
     "\n  mutation CreateOrder($input: CreateOrderInput!) {\n    createOrder(input: $input) {\n      __typename\n      ... on OrderPlaced {\n        order {\n          ...OrderFields\n        }\n      }\n      ... on OrderConflict {\n        issues {\n          reason\n          product {\n            ...ProductFields\n          }\n        }\n      }\n    }\n  }\n": typeof types.CreateOrderDocument,
     "\n  mutation RecordStockMovement($input: RecordStockMovementInput!) {\n    recordStockMovement(input: $input) {\n      __typename\n      ... on StockMovementRecorded {\n        product {\n          ...ProductFields\n        }\n      }\n      ... on StockMovementConflict {\n        reason\n        product {\n          ...ProductFields\n        }\n      }\n    }\n  }\n": typeof types.RecordStockMovementDocument,
+    "\n  mutation RegisterPushDevice($token: String!) {\n    registerPushDevice(token: $token)\n  }\n": typeof types.RegisterPushDeviceDocument,
+    "\n  mutation UnregisterPushDevice($token: String!) {\n    unregisterPushDevice(token: $token)\n  }\n": typeof types.UnregisterPushDeviceDocument,
 };
 const documents: Documents = {
     "\n  mutation Login($email: String!, $password: String!) {\n    login(email: $email, password: $password) {\n      token\n      user {\n        id\n        name\n        email\n        role\n      }\n    }\n  }\n": types.LoginDocument,
-    "\n  fragment ProductFields on Product {\n    id\n    sku\n    barcode\n    name\n    priceCents\n    taxRateBps\n    stock\n    category {\n      id\n      name\n    }\n  }\n": types.ProductFieldsFragmentDoc,
+    "\n  fragment ProductFields on Product {\n    id\n    sku\n    barcode\n    name\n    priceCents\n    taxRateBps\n    stock\n    lowStockThreshold\n    category {\n      id\n      name\n    }\n  }\n": types.ProductFieldsFragmentDoc,
     "\n  fragment OrderFields on Order {\n    id\n    number\n    status\n    totalCents\n    placedAt\n    createdAt\n    customer {\n      id\n      name\n    }\n    items {\n      id\n      quantity\n      product {\n        id\n        name\n        stock\n      }\n    }\n  }\n": types.OrderFieldsFragmentDoc,
     "\n  query Products($first: Int!, $after: String) {\n    products(first: $first, after: $after) {\n      nodes {\n        ...ProductFields\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": types.ProductsDocument,
     "\n  query Customers {\n    customers {\n      id\n      name\n      taxId\n    }\n  }\n": types.CustomersDocument,
     "\n  query Orders($first: Int!) {\n    orders(first: $first) {\n      nodes {\n        ...OrderFields\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": types.OrdersDocument,
     "\n  mutation CreateOrder($input: CreateOrderInput!) {\n    createOrder(input: $input) {\n      __typename\n      ... on OrderPlaced {\n        order {\n          ...OrderFields\n        }\n      }\n      ... on OrderConflict {\n        issues {\n          reason\n          product {\n            ...ProductFields\n          }\n        }\n      }\n    }\n  }\n": types.CreateOrderDocument,
     "\n  mutation RecordStockMovement($input: RecordStockMovementInput!) {\n    recordStockMovement(input: $input) {\n      __typename\n      ... on StockMovementRecorded {\n        product {\n          ...ProductFields\n        }\n      }\n      ... on StockMovementConflict {\n        reason\n        product {\n          ...ProductFields\n        }\n      }\n    }\n  }\n": types.RecordStockMovementDocument,
+    "\n  mutation RegisterPushDevice($token: String!) {\n    registerPushDevice(token: $token)\n  }\n": types.RegisterPushDeviceDocument,
+    "\n  mutation UnregisterPushDevice($token: String!) {\n    unregisterPushDevice(token: $token)\n  }\n": types.UnregisterPushDeviceDocument,
 };
 
 /**
@@ -55,7 +59,7 @@ export function graphql(source: "\n  mutation Login($email: String!, $password: 
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment ProductFields on Product {\n    id\n    sku\n    barcode\n    name\n    priceCents\n    taxRateBps\n    stock\n    category {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  fragment ProductFields on Product {\n    id\n    sku\n    barcode\n    name\n    priceCents\n    taxRateBps\n    stock\n    category {\n      id\n      name\n    }\n  }\n"];
+export function graphql(source: "\n  fragment ProductFields on Product {\n    id\n    sku\n    barcode\n    name\n    priceCents\n    taxRateBps\n    stock\n    lowStockThreshold\n    category {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  fragment ProductFields on Product {\n    id\n    sku\n    barcode\n    name\n    priceCents\n    taxRateBps\n    stock\n    lowStockThreshold\n    category {\n      id\n      name\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -80,6 +84,14 @@ export function graphql(source: "\n  mutation CreateOrder($input: CreateOrderInp
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation RecordStockMovement($input: RecordStockMovementInput!) {\n    recordStockMovement(input: $input) {\n      __typename\n      ... on StockMovementRecorded {\n        product {\n          ...ProductFields\n        }\n      }\n      ... on StockMovementConflict {\n        reason\n        product {\n          ...ProductFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation RecordStockMovement($input: RecordStockMovementInput!) {\n    recordStockMovement(input: $input) {\n      __typename\n      ... on StockMovementRecorded {\n        product {\n          ...ProductFields\n        }\n      }\n      ... on StockMovementConflict {\n        reason\n        product {\n          ...ProductFields\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RegisterPushDevice($token: String!) {\n    registerPushDevice(token: $token)\n  }\n"): (typeof documents)["\n  mutation RegisterPushDevice($token: String!) {\n    registerPushDevice(token: $token)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UnregisterPushDevice($token: String!) {\n    unregisterPushDevice(token: $token)\n  }\n"): (typeof documents)["\n  mutation UnregisterPushDevice($token: String!) {\n    unregisterPushDevice(token: $token)\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

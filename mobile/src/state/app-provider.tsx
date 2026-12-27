@@ -8,6 +8,7 @@ import { getApiUrl } from '@/apollo/api-url';
 import { createApolloClient, createCache } from '@/apollo/client';
 import type { PersistentCache } from '@/apollo/persistent-cache';
 import { createSalesApi } from '@/apollo/sales-api';
+import { devicePush } from '@/notifications/device-push';
 import { sessionStorage } from '@/session/session-storage';
 import { createKvStore } from '@/storage/kv-store';
 import type { SqlDatabase } from '@/storage/sql-database';
@@ -33,13 +34,14 @@ async function bootstrap(): Promise<{ services: AppServices; cache: PersistentCa
     client,
     api: createSalesApi(client),
     sessionStorage,
+    pushService: devicePush,
     newId: randomUUID,
   });
   return { services, cache };
 }
 
 /** Conecta los eventos del teléfono con la sincronización. */
-function watchDevice({ sync }: AppServices, cache: PersistentCache): () => void {
+function watchDevice({ sync, push }: AppServices, cache: PersistentCache): () => void {
   // Solo importa si hay red: un servidor en la red local funciona aunque no haya internet.
   const apply = ({ isConnected }: Network.NetworkState) => sync.setOnline(isConnected !== false);
   void Network.getNetworkStateAsync().then(apply);
@@ -47,12 +49,15 @@ function watchDevice({ sync }: AppServices, cache: PersistentCache): () => void 
   const appState = AppState.addEventListener('change', (state) => {
     if (state === 'active') {
       void Network.getNetworkStateAsync().then(apply);
-      sync.request();
+      // Pudo cambiar el permiso en los ajustes del teléfono.
+      void push.refreshPermission().then(() => sync.request());
     } else {
       void cache.flush();
     }
   });
+  const stopNotifications = push.watch(() => sync.request());
   return () => {
+    stopNotifications();
     network.remove();
     appState.remove();
   };

@@ -2,7 +2,7 @@ import { InMemoryCache, type NormalizedCacheObject } from '@apollo/client';
 import type { KvStore } from '@/storage/kv-store';
 
 // Sube la versión cuando cambie la forma de los datos: la caché anterior se ignora.
-const CACHE_KEY = 'apollo-cache:v1';
+const CACHE_KEY = 'apollo-cache:v2';
 const SAVE_DELAY_MS = 500;
 
 /**

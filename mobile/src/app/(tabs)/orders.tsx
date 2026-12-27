@@ -5,6 +5,7 @@ import { useServices } from '@/state/app-provider';
 import { useStore } from '@/state/store';
 import { useSentOrders } from '@/state/use-sales';
 import { Button } from '@/ui/button';
+import { NotificationsCard } from '@/ui/notifications-card';
 import { OutboxCard } from '@/ui/outbox-card';
 import { OrderSummary, RecordCard } from '@/ui/record-card';
 import { colors, radius, space } from '@/ui/theme';
@@ -26,6 +27,7 @@ export default function OrdersScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={online && phase === 'syncing'} onRefresh={() => sync.request()} />}
     >
+      <NotificationsCard />
       {unsent.length > 0 && (
         <>
           <Text style={styles.heading} accessibilityRole="header">En este teléfono</Text>

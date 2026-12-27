@@ -4,6 +4,8 @@ import type { PersistentCache } from '@/apollo/persistent-cache';
 import { acceptServerTerms, type OrderDraft } from '@/domain/order-draft';
 import { acceptCurrentStock, type MovementDraft } from '@/domain/stock-movement';
 import type { Session, SessionStorage } from '@/session/session';
+import { PushRegistration } from '@/notifications/push-registration';
+import type { PushService } from '@/notifications/push-service';
 import type { KvStore } from '@/storage/kv-store';
 import { OutboxStore, type MovementEntry, type OrderEntry, type OutboxEntry } from '@/storage/outbox-store';
 import { prepareDatabase, type SqlDatabase } from '@/storage/sql-database';
@@ -19,11 +21,12 @@ interface Dependencies {
   client: ApolloClient;
   api: SalesApi;
   sessionStorage: SessionStorage;
+  pushService: PushService;
   newId: () => string;
 }
 
 /** Une las piezas y expone las acciones de la interfaz. No importa nada de React Native. */
-export async function createAppServices({ db, kv, cache, client, api, sessionStorage, newId }: Dependencies) {
+export async function createAppServices({ db, kv, cache, client, api, sessionStorage, pushService, newId }: Dependencies) {
   await prepareDatabase(db);
   await cache.restoreFrom(kv);
 
@@ -31,6 +34,8 @@ export async function createAppServices({ db, kv, cache, client, api, sessionSto
   const outbox = new OutboxStore(db);
   const cart = new CartStore(kv, newId);
   const sync = new SyncCoordinator();
+  const push = new PushRegistration(pushService, api);
+  await push.refreshPermission();
 
   async function openSession(next: Session): Promise<void> {
     await outbox.openFor(next.user.id);
@@ -40,7 +45,11 @@ export async function createAppServices({ db, kv, cache, client, api, sessionSto
     session.set(next);
     sync.start({
       drain: (signal) => drainOutbox(outbox, (operation, s) => api.send(next, operation, s), signal),
-      refresh: (signal) => api.refresh(next, signal),
+      async refresh(signal) {
+        const result = await api.refresh(next, signal);
+        if (result === 'done') await push.register(next, signal);
+        return result;
+      },
     });
   }
 
@@ -53,6 +62,7 @@ export async function createAppServices({ db, kv, cache, client, api, sessionSto
     outbox,
     cart,
     sync,
+    push,
 
     async signIn(email: string, password: string): Promise<void> {
       const next = await api.login(email, password);
@@ -63,12 +73,20 @@ export async function createAppServices({ db, kv, cache, client, api, sessionSto
     /** Lo que falta enviar se queda en SQLite hasta que su dueño vuelva a entrar. */
     async signOut(): Promise<void> {
       sync.stop();
+      const current = session.get();
+      // Sin esperar: cerrar sesión debe funcionar también sin red.
+      if (current) void push.unregister(current);
       await sessionStorage.clear();
       session.set(null);
       await outbox.openFor(null);
       await cart.openFor(null);
       await client.clearStore();
       await cache.flush();
+    },
+
+    async enableNotifications(): Promise<void> {
+      await push.requestPermission();
+      sync.request();
     },
 
     /**

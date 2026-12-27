@@ -20,7 +20,8 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      ["expo-notifications", { "color": "#0B5D4E", "defaultChannel": "default" }]
     ],
     "experiments": { "typedRoutes": true }
   }
