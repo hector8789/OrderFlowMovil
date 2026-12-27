@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+coverage/
+
+# Generado por Prisma
+server/src/generated/
+
+# Expo
+mobile/.expo/
+mobile/expo-env.d.ts
+mobile/ios/
+mobile/android/
