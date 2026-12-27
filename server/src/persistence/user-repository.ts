@@ -1,0 +1,14 @@
+import type { User } from '../domain/models.ts';
+import type { Db } from './prisma.ts';
+
+const publicFields = { id: true, name: true, email: true, role: true } as const;
+
+export const createUserRepository = (db: Db) => ({
+  findById(id: string): Promise<User | null> {
+    return db.user.findUnique({ where: { id }, select: publicFields });
+  },
+
+  findCredentials(email: string): Promise<(User & { passwordHash: string }) | null> {
+    return db.user.findUnique({ where: { email }, select: { ...publicFields, passwordHash: true } });
+  },
+});
