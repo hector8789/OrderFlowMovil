@@ -1,6 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { formatMoney, normalizeText } from '@/domain/format';
+import { formatAvailability, formatMoney, normalizeText } from '@/domain/format';
 import { useServices } from '@/state/app-provider';
 import { useStore } from '@/state/store';
 import { useCatalog, type CatalogProduct } from '@/state/use-sales';
@@ -11,6 +13,7 @@ import { colors, radius, space, TOUCH_SIZE } from '@/ui/theme';
 const LOW_STOCK = 10;
 
 export default function CatalogScreen() {
+  const router = useRouter();
   const { cart, sync } = useServices();
   const { quantities } = useStore(cart);
   const { phase, online } = useStore(sync);
@@ -44,15 +47,25 @@ export default function CatalogScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.filters}>
-        <TextInput
-          accessibilityLabel="Buscar productos"
-          clearButtonMode="while-editing"
-          onChangeText={setSearch}
-          placeholder="Buscar por nombre, SKU o código"
-          placeholderTextColor={colors.textMuted}
-          style={styles.search}
-          value={search}
-        />
+        <View style={styles.searchRow}>
+          <TextInput
+            accessibilityLabel="Buscar productos"
+            clearButtonMode="while-editing"
+            onChangeText={setSearch}
+            placeholder="Buscar por nombre, SKU o código"
+            placeholderTextColor={colors.textMuted}
+            style={styles.search}
+            value={search}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Escanear código"
+            onPress={() => router.push('/scan')}
+            style={styles.scanButton}
+          >
+            <Ionicons name="barcode-outline" size={26} color={colors.onPrimary} />
+          </Pressable>
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <Chip label="Todos" selected={!categoryId} onPress={() => setCategoryId(null)} />
           {categories.map(({ id, name }) => (
@@ -73,6 +86,7 @@ export default function CatalogScreen() {
             product={item}
             quantity={quantities[item.id] ?? 0}
             onChange={(quantity) => void cart.setQuantity(item.id, quantity)}
+            onOpenInventory={() => router.push({ pathname: '/inventory/[productId]', params: { productId: item.id } })}
           />
         )}
       />
@@ -99,22 +113,28 @@ interface ProductRowProps {
   product: CatalogProduct;
   quantity: number;
   onChange: (quantity: number) => void;
+  onOpenInventory: () => void;
 }
 
-function ProductRow({ product, quantity, onChange }: ProductRowProps) {
+function ProductRow({ product, quantity, onChange, onOpenInventory }: ProductRowProps) {
   const { name, sku, priceCents, available } = product;
   return (
     <View style={styles.product}>
-      <View style={styles.productInfo}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name}, actualizar inventario`}
+        onPress={onOpenInventory}
+        style={styles.productInfo}
+      >
         <Text style={styles.productName}>{name}</Text>
         <Text style={styles.sku}>{sku}</Text>
         <View style={styles.productNumbers}>
           <Text style={styles.price}>{formatMoney(priceCents)}</Text>
           <Text style={[styles.stock, available <= LOW_STOCK && styles.stockLow]}>
-            {available === 0 ? 'Agotado' : available === 1 ? '1 disponible' : `${available} disponibles`}
+            {formatAvailability(available)}
           </Text>
         </View>
-      </View>
+      </Pressable>
       <QuantityStepper productName={name} quantity={quantity} max={available} onChange={onChange} />
     </View>
   );
@@ -123,9 +143,18 @@ function ProductRow({ product, quantity, onChange }: ProductRowProps) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   filters: { backgroundColor: colors.surface, paddingTop: space.md, borderBottomWidth: 1, borderColor: colors.border },
+  searchRow: { flexDirection: 'row', gap: space.sm, marginHorizontal: space.lg },
+  scanButton: {
+    width: TOUCH_SIZE + space.sm,
+    height: TOUCH_SIZE,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+  },
   search: {
+    flex: 1,
     minHeight: TOUCH_SIZE,
-    marginHorizontal: space.lg,
     paddingHorizontal: space.md,
     borderRadius: radius.sm,
     backgroundColor: colors.background,
