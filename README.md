@@ -42,7 +42,7 @@ Dos vendedores sin señal prometen las últimas piezas del mismo producto. Una a
 | Avisos push al revisar un pedido o quedar poco inventario | Listo; requiere tus credenciales de Expo |
 | Aprobar y rechazar pedidos (administrador) | Listo |
 | Reportes de ventas y poco inventario (administrador) | Listo |
-| Imágenes de producto | Pendiente |
+| Fotos de producto, en carpeta local o S3, visibles sin conexión | Listo |
 
 ## Arquitectura
 
@@ -68,13 +68,15 @@ server/src/
   domain/        Reglas puras: totales, conflictos, errores
   application/   Casos de uso y transacciones
   persistence/   Prisma y SQL
-  infrastructure/ Envío a Expo y tareas periódicas
+  infrastructure/ Envío a Expo, almacén de fotos y tareas periódicas
+  http/          Express: subida de fotos y montaje de GraphQL
   graphql/       Esquema, resolvers y contexto
 mobile/src/
   domain/        Totales, disponibilidad, ajuste de pedidos
   storage/       SQLite: cola y clave-valor
   sync/          Motor de envío y coordinador
   apollo/        Cliente, caché persistente y llamadas
+  media/         Subida y descarga de fotos
   notifications/ Permiso, registro del teléfono y apertura de avisos
   state/         Sesión, carrito y acciones
   app/, ui/      Pantallas y componentes
@@ -119,6 +121,9 @@ Cuentas de demostración (contraseña `demo1234`): `ana@orderflow.demo`, `luis@o
 | `JWT_EXPIRES_IN` | server | Vigencia de la sesión (`7d`) |
 | `PORT` | server | Puerto (`4000`) |
 | `EXPO_ACCESS_TOKEN` | server | Opcional. Solo con la seguridad reforzada de push de Expo |
+| `IMAGE_STORAGE` | server | `local` (por omisión, guarda en `server/uploads`) o `s3` |
+| `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | server | Solo con `s3`. Sirve AWS S3, MinIO o cualquier servicio compatible; en AWS deja vacío `S3_ENDPOINT` |
+| `S3_PUBLIC_URL` | server | Solo con `s3`. Dirección pública desde la que se leen las fotos |
 | `EXPO_PUBLIC_API_URL` | mobile | Opcional. En desarrollo se detecta la IP de tu computadora |
 
 ## Probar el modo sin conexión
@@ -174,11 +179,19 @@ Entra como `admin@orderflow.demo`. Aparecen dos pestañas más:
 
 Ambas exigen conexión a propósito: aprobar compromete inventario compartido y no debe decidirse con datos viejos. El servidor valida el rol en cada operación; ocultar las pestañas es solo comodidad.
 
+### Fotos de producto
+
+Como administrador, escanea un producto, abre **Actualizar inventario** y usa **Tomar foto** o **Elegir foto**. Los datos de ejemplo no incluyen fotos: los productos sin foto muestran un ícono.
+
+La app envía el archivo a `POST /products/:id/image`, solo para administradores y hasta 8 MB. El servidor lo abre como imagen, lo reduce a 800 px, lo convierte a WebP y descarta los metadatos, como la ubicación. Cada foto nueva tiene su propia URL, así que ninguna caché muestra la anterior. Después de sincronizar, la app guarda las fotos en el teléfono para mostrarlas sin conexión.
+
+<img src="docs/img/fotos-sin-conexion.png" width="260" alt="Catálogo con fotos, sin conexión">
+
 ## Pruebas
 
 ```bash
-cd server && npm test    # 46, contra PostgreSQL real
-cd mobile && npm test    # 39, contra SQLite real
+cd server && npm test    # 56, contra PostgreSQL real
+cd mobile && npm test    # 40, contra SQLite real
 ```
 
 Cubren la concurrencia, la idempotencia, la respuesta perdida, el reinicio de la app, los conflictos y la separación entre vendedores.
@@ -198,7 +211,7 @@ Cubren la concurrencia, la idempotencia, la respuesta perdida, el reinicio de la
 - [ ] **1:25–1:45** Cerrar la app por completo y reabrirla sin red. El pedido sigue ahí.
 - [ ] **1:45–2:05** Ana recupera la conexión. Su pedido se envía solo.
 - [ ] **2:05–2:35** Luis recupera la conexión. Aparece el conflicto y acepta los cambios.
-- [ ] **2:35–2:45** Entrar como administrador, aprobar un pedido y mostrar el reporte.
+- [ ] **2:35–2:45** Entrar como administrador, aprobar un pedido, mostrar el reporte y cambiar la foto de un producto.
 - [ ] **2:45–2:55** `npm test` en el servidor: 20 pedidos simultáneos, 10 piezas, 10 aceptados.
 - [ ] **2:55–3:00** El diagrama de arquitectura y el enlace al repositorio.
 
