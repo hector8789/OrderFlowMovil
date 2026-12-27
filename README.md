@@ -4,6 +4,14 @@ App móvil para vendedores que levantan pedidos y actualizan inventario en bodeg
 
 **React Native (Expo) · TypeScript estricto · Apollo Client 4 · SQLite · Node.js · Apollo Server 6 · Prisma · PostgreSQL**
 
+En Android, sin conexión, leyendo un código y con un conflicto:
+
+| Catálogo en modo avión | Escáner | Conflicto de existencias |
+| --- | --- | --- |
+| ![Catálogo en modo avión](docs/img/android-sin-conexion.png) | ![Escáner en Android](docs/img/android-escaner.png) | ![Conflicto en Android](docs/img/android-conflicto.png) |
+
+En el navegador:
+
 | Pedido sin conexión | Stock apartado en el teléfono | Conflicto al sincronizar |
 | --- | --- | --- |
 | ![Pedido por enviar](docs/img/offline.png) | ![Catálogo sin conexión](docs/img/reserva.png) | ![Conflicto de stock](docs/img/conflicto.png) |
@@ -107,7 +115,7 @@ npm install
 npm start                   # a: Android, i: iOS, w: navegador
 ```
 
-En un teléfono real, conéctalo a la misma red Wi-Fi que tu computadora y escanea el QR con Expo Go. Si tu versión de Expo Go no admite SDK 58, crea una compilación de desarrollo con `npx expo run:android` o `npx expo run:ios`. La versión del navegador sirve para revisar rápido; el producto es la app móvil.
+En un teléfono real, conéctalo a la misma red Wi-Fi que tu computadora y escanea el QR con Expo Go. Si tu versión de Expo Go no admite SDK 58, crea una compilación de desarrollo con `npx expo run:android` o `npx expo run:ios`. En una compilación de publicación, Android exige que `EXPO_PUBLIC_API_URL` use HTTPS. La versión del navegador sirve para revisar rápido; el producto es la app móvil.
 
 Cuentas de demostración (contraseña `demo1234`): `ana@orderflow.demo`, `luis@orderflow.demo` y `admin@orderflow.demo`.
 
@@ -163,12 +171,19 @@ npx eas-cli@latest login
 npx eas-cli@latest init              # escribe el projectId en app.json
 ```
 
-- **Android:** crea un proyecto en Firebase, guarda `google-services.json` en `mobile/`, agrega `"googleServicesFile": "./google-services.json"` en la sección `android` de `app.json` y sube la clave de FCM V1 con `npx eas-cli@latest credentials`.
+- **Android:** crea un proyecto en Firebase, registra la app `com.orderflow.mobile`, guarda `google-services.json` en `mobile/` (se detecta solo y no se sube al repositorio) y sube la clave de FCM V1 con `npx eas-cli@latest credentials`.
 - **iOS:** necesitas una cuenta de pago de Apple Developer. `npx eas-cli@latest credentials` genera la clave de APNs.
 
 Después instala la app con `npx expo run:android` o `npx expo run:ios`, entra como Ana, abre **Pedidos** y toca **Activar avisos**.
 
-Para provocar un aviso, entra como administrador en otro dispositivo o en el navegador y aprueba un pedido de Ana.
+Comprueba primero que las credenciales funcionan. Este comando envía un aviso de prueba y muestra el error de Expo, Google o Apple si algo falta:
+
+```bash
+cd server
+npm run push:test -- ana@orderflow.demo
+```
+
+Para provocar un aviso real, entra como administrador en otro dispositivo o en el navegador y aprueba un pedido de Ana.
 
 ### Administración
 
@@ -181,11 +196,9 @@ Ambas exigen conexión a propósito: aprobar compromete inventario compartido y 
 
 ### Fotos de producto
 
-Como administrador, escanea un producto, abre **Actualizar inventario** y usa **Tomar foto** o **Elegir foto**. Los datos de ejemplo no incluyen fotos: los productos sin foto muestran un ícono.
+Como administrador, escanea un producto, abre **Actualizar inventario** y usa **Tomar foto** o **Elegir foto**. Los datos de ejemplo traen una ilustración por producto; `npm run db:seed` las restaura.
 
 La app envía el archivo a `POST /products/:id/image`, solo para administradores y hasta 8 MB. El servidor lo abre como imagen, lo reduce a 800 px, lo convierte a WebP y descarta los metadatos, como la ubicación. Cada foto nueva tiene su propia URL, así que ninguna caché muestra la anterior. Después de sincronizar, la app guarda las fotos en el teléfono para mostrarlas sin conexión.
-
-<img src="docs/img/fotos-sin-conexion.png" width="260" alt="Catálogo con fotos, sin conexión">
 
 ## Pruebas
 
