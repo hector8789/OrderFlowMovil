@@ -12,6 +12,10 @@ App móvil para vendedores que levantan pedidos y actualizan inventario en bodeg
 | --- | --- |
 | ![Escáner](docs/img/escaner.png) | ![Conflicto de conteo](docs/img/conteo.png) |
 
+| Revisión de pedidos | Reportes |
+| --- | --- |
+| ![Revisión](docs/img/revision.png) | ![Reportes](docs/img/reportes.png) |
+
 ## El problema
 
 Dos vendedores sin señal prometen las últimas piezas del mismo producto. Una app común pierde uno de los pedidos, lo duplica al reintentar o deja el inventario en negativo.
@@ -36,8 +40,8 @@ Dos vendedores sin señal prometen las últimas piezas del mismo producto. Una a
 | Actualizar inventario sin conexión: entradas, mermas y conteos | Listo |
 | Escáner de código de barras y QR, también sin conexión | Listo |
 | Avisos push al revisar un pedido o quedar poco inventario | Listo; requiere tus credenciales de Expo |
-| Aprobar y rechazar pedidos | Listo en la API; falta la pantalla |
-| Reportes | Pendiente |
+| Aprobar y rechazar pedidos (administrador) | Listo |
+| Reportes de ventas y poco inventario (administrador) | Listo |
 | Imágenes de producto | Pendiente |
 
 ## Arquitectura
@@ -159,23 +163,21 @@ npx eas-cli@latest init              # escribe el projectId en app.json
 
 Después instala la app con `npx expo run:android` o `npx expo run:ios`, entra como Ana, abre **Pedidos** y toca **Activar avisos**.
 
-Para aprobar un pedido mientras no existe el panel, abre http://localhost:4000 y ejecuta:
+Para provocar un aviso, entra como administrador en otro dispositivo o en el navegador y aprueba un pedido de Ana.
 
-```graphql
-mutation { login(email: "admin@orderflow.demo", password: "demo1234") { token } }
-```
+### Administración
 
-Agrega el encabezado `Authorization: Bearer <token>` y luego:
+Entra como `admin@orderflow.demo`. Aparecen dos pestañas más:
 
-```graphql
-query { orders { nodes { id number status } } }
-mutation { reviewOrder(id: "<id>", decision: APPROVE) { status } }
-```
+- **Revisión:** pedidos por aprobar de todos los vendedores, del más antiguo al más reciente. Rechazar devuelve las piezas al inventario.
+- **Reportes:** ventas aprobadas, productos más vendidos, ventas por vendedor y poco inventario.
+
+Ambas exigen conexión a propósito: aprobar compromete inventario compartido y no debe decidirse con datos viejos. El servidor valida el rol en cada operación; ocultar las pestañas es solo comodidad.
 
 ## Pruebas
 
 ```bash
-cd server && npm test    # 40, contra PostgreSQL real
+cd server && npm test    # 46, contra PostgreSQL real
 cd mobile && npm test    # 39, contra SQLite real
 ```
 
@@ -196,7 +198,7 @@ Cubren la concurrencia, la idempotencia, la respuesta perdida, el reinicio de la
 - [ ] **1:25–1:45** Cerrar la app por completo y reabrirla sin red. El pedido sigue ahí.
 - [ ] **1:45–2:05** Ana recupera la conexión. Su pedido se envía solo.
 - [ ] **2:05–2:35** Luis recupera la conexión. Aparece el conflicto y acepta los cambios.
-- [ ] **2:35–2:45** Escanear un producto y registrar una entrada de inventario.
+- [ ] **2:35–2:45** Entrar como administrador, aprobar un pedido y mostrar el reporte.
 - [ ] **2:45–2:55** `npm test` en el servidor: 20 pedidos simultáneos, 10 piezas, 10 aceptados.
 - [ ] **2:55–3:00** El diagrama de arquitectura y el enlace al repositorio.
 
