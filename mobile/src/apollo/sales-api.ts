@@ -32,6 +32,7 @@ export function classifyError(error: unknown): FailedOutcome {
       case 'FORBIDDEN':
       case 'BAD_USER_INPUT':
       case 'IDEMPOTENCY_MISMATCH':
+      case 'INVALID_STATE':
       case 'GRAPHQL_VALIDATION_FAILED':
         return { kind: 'rejected', message };
       default:
@@ -46,7 +47,7 @@ export function classifyError(error: unknown): FailedOutcome {
   return { kind: 'unreachable', message: 'No se pudo contactar al servidor' };
 }
 
-const requestContext = (session: Session, signal?: AbortSignal) => ({
+export const requestContext = (session: Session, signal?: AbortSignal) => ({
   // El token viaja explícito en cada petición: un envío en curso no puede
   // terminar usando la sesión de quien entró después.
   headers: { authorization: `Bearer ${session.token}` },

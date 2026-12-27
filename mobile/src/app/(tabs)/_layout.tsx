@@ -11,12 +11,13 @@ import { colors } from '@/ui/theme';
 
 // El color siempre es uno de los dos `tabBar*TintColor` de abajo, que son texto.
 const icon =
-  (name: 'grid-outline' | 'cart-outline' | 'receipt-outline') =>
+  (name: 'grid-outline' | 'cart-outline' | 'receipt-outline' | 'checkmark-done-outline' | 'bar-chart-outline') =>
   ({ color, size }: { color: unknown; size: number }) => <Ionicons name={name} color={color as string} size={size} />;
 
 export default function TabsLayout() {
   const router = useRouter();
-  const { cart, outbox, push } = useServices();
+  const { cart, outbox, push, session } = useServices();
+  const isAdmin = useStore(session)?.user.role === 'ADMIN';
   const cartCount = Object.keys(useStore(cart).quantities).length;
   const unsentCount = useStore(outbox).length;
 
@@ -50,6 +51,10 @@ export default function TabsLayout() {
             name="orders"
             options={{ title: 'Pedidos', tabBarIcon: icon('receipt-outline'), tabBarBadge: unsentCount || undefined }}
           />
+          <Tabs.Protected guard={isAdmin}>
+            <Tabs.Screen name="review" options={{ title: 'Revisión', tabBarIcon: icon('checkmark-done-outline') }} />
+            <Tabs.Screen name="reports" options={{ title: 'Reportes', tabBarIcon: icon('bar-chart-outline') }} />
+          </Tabs.Protected>
         </Tabs>
       </View>
     </SafeAreaView>

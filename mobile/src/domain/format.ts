@@ -4,6 +4,8 @@ const dateTime = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'shor
 export const formatMoney = (cents: number): string => currency.format(cents / 100);
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso));
 
+export const formatOrders = (count: number): string => (count === 1 ? '1 pedido' : `${count} pedidos`);
+
 /** Para buscar sin distinguir mayúsculas ni acentos. */
 export const normalizeText = (text: string): string =>
   text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();

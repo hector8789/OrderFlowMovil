@@ -31,6 +31,7 @@ export function createCache(): PersistentCache {
           products: { keyArgs: false, merge: false },
           orders: { keyArgs: false, merge: false },
           customers: { merge: false },
+          ordersToReview: { keyArgs: false, merge: false },
         },
       },
     },

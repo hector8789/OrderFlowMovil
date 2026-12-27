@@ -144,3 +144,80 @@ export const UnregisterPushDeviceMutation = graphql(`
     unregisterPushDevice(token: $token)
   }
 `);
+
+// Sin existencias a propósito: esta consulta no pasa por SyncCoordinator y podría
+// pisar en la caché un stock más reciente.
+export const OrdersToReviewQuery = graphql(`
+  query OrdersToReview($first: Int!) {
+    ordersToReview(first: $first) {
+      nodes {
+        id
+        number
+        status
+        totalCents
+        placedAt
+        customer {
+          id
+          name
+        }
+        seller {
+          id
+          name
+        }
+        items {
+          id
+          quantity
+          product {
+            id
+            name
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`);
+
+export const ReviewOrderMutation = graphql(`
+  mutation ReviewOrder($id: ID!, $decision: ReviewDecision!) {
+    reviewOrder(id: $id, decision: $decision) {
+      id
+      status
+    }
+  }
+`);
+
+export const SalesReportQuery = graphql(`
+  query SalesReport($days: Int!) {
+    salesReport(days: $days) {
+      approvedCount
+      approvedTotalCents
+      pendingCount
+      pendingTotalCents
+      topProducts {
+        quantity
+        subtotalCents
+        product {
+          id
+          name
+        }
+      }
+      sellers {
+        orderCount
+        totalCents
+        seller {
+          id
+          name
+        }
+      }
+      lowStockProducts {
+        id
+        name
+        stock
+      }
+    }
+  }
+`);
