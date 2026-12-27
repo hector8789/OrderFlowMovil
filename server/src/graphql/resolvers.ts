@@ -1,0 +1,30 @@
+import { requireUser } from './context.ts';
+import { DateTimeScalar } from './date-time.ts';
+import type { Resolvers } from './types.generated.ts';
+
+export const resolvers: Resolvers = {
+  DateTime: DateTimeScalar,
+
+  Query: {
+    me: (_parent, _args, context) => requireUser(context),
+    products: (_parent, args, context) => {
+      requireUser(context);
+      return context.services.catalog.products(args);
+    },
+    customers: (_parent, _args, context) => {
+      requireUser(context);
+      return context.services.catalog.customers();
+    },
+    orders: (_parent, args, context) => context.services.orders.list(requireUser(context), args),
+  },
+
+  Mutation: {
+    login: (_parent, { email, password }, { services }) => services.auth.login(email, password),
+    createOrder: async (_parent, { input }, context) => {
+      const result = await context.services.orders.place(requireUser(context), input);
+      return result.kind === 'placed'
+        ? { __typename: 'OrderPlaced', order: result.order }
+        : { __typename: 'OrderConflict', issues: result.issues };
+    },
+  },
+};

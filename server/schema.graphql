@@ -1,0 +1,146 @@
+scalar DateTime
+
+type Query {
+  me: User!
+  "Catálogo activo, ordenado por nombre."
+  products(first: Int! = 50, after: String): ProductConnection!
+  customers: [Customer!]!
+  "Un vendedor ve sus pedidos; un administrador ve todos."
+  orders(first: Int! = 20, after: String): OrderConnection!
+}
+
+type Mutation {
+  login(email: String!, password: String!): AuthPayload!
+  """
+  Crea un pedido y aparta su inventario en una sola transacción.
+  Es idempotente por `input.id`: reenviar el mismo pedido devuelve el original
+  sin volver a descontar existencias.
+  """
+  createOrder(input: CreateOrderInput!): CreateOrderResult!
+}
+
+enum Role {
+  ADMIN
+  SELLER
+}
+
+type User {
+  id: ID!
+  name: String!
+  email: String!
+  role: Role!
+}
+
+type AuthPayload {
+  token: String!
+  user: User!
+}
+
+type Category {
+  id: ID!
+  name: String!
+}
+
+type Product {
+  id: ID!
+  sku: String!
+  barcode: String!
+  name: String!
+  "Precio unitario sin impuestos, en centavos."
+  priceCents: Int!
+  "Impuesto en puntos base: 1600 = 16%."
+  taxRateBps: Int!
+  stock: Int!
+  category: Category!
+}
+
+type Customer {
+  id: ID!
+  name: String!
+  taxId: String!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type ProductConnection {
+  nodes: [Product!]!
+  pageInfo: PageInfo!
+}
+
+type OrderConnection {
+  nodes: [Order!]!
+  pageInfo: PageInfo!
+}
+
+enum OrderStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+type Order {
+  id: ID!
+  "Folio legible, asignado por el servidor."
+  number: Int!
+  status: OrderStatus!
+  customer: Customer!
+  items: [OrderItem!]!
+  subtotalCents: Int!
+  taxCents: Int!
+  totalCents: Int!
+  "Cuándo lo capturó el vendedor, quizá sin conexión."
+  placedAt: DateTime!
+  "Cuándo lo recibió el servidor."
+  createdAt: DateTime!
+}
+
+type OrderItem {
+  id: ID!
+  product: Product!
+  quantity: Int!
+  unitPriceCents: Int!
+  taxRateBps: Int!
+}
+
+input CreateOrderInput {
+  "UUID generado en el dispositivo. Es la clave de idempotencia."
+  id: ID!
+  customerId: ID!
+  placedAt: DateTime!
+  items: [CreateOrderItemInput!]!
+}
+
+input CreateOrderItemInput {
+  productId: ID!
+  quantity: Int!
+  "Precio que vio el vendedor. Si cambió, el servidor responde con un conflicto."
+  expectedUnitPriceCents: Int!
+  expectedTaxRateBps: Int!
+}
+
+union CreateOrderResult = OrderPlaced | OrderConflict
+
+type OrderPlaced {
+  order: Order!
+}
+
+"No se creó nada: el vendedor debe decidir qué hacer con cada partida."
+type OrderConflict {
+  issues: [OrderIssue!]!
+}
+
+enum OrderIssueReason {
+  INSUFFICIENT_STOCK
+  PRICE_CHANGED
+  PRODUCT_UNAVAILABLE
+}
+
+type OrderIssue {
+  reason: OrderIssueReason!
+  "Estado actual del producto, con su existencia y precio vigentes."
+  product: Product!
+  requestedQuantity: Int!
+}
