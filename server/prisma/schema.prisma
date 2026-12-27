@@ -1,0 +1,117 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  SELLER
+}
+
+enum OrderStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id             String          @id @default(uuid()) @db.Uuid
+  email          String          @unique
+  passwordHash   String
+  name           String
+  role           Role
+  createdAt      DateTime        @default(now())
+  orders         Order[]
+  stockMovements StockMovement[]
+}
+
+model Category {
+  id       String    @id @default(uuid()) @db.Uuid
+  name     String    @unique
+  products Product[]
+}
+
+/// Los importes van en centavos y los impuestos en puntos base (1600 = 16%):
+/// así no hay errores de redondeo por punto flotante.
+model Product {
+  id             String          @id @default(uuid()) @db.Uuid
+  sku            String          @unique
+  barcode        String          @unique
+  name           String
+  priceCents     Int
+  taxRateBps     Int
+  /// La migración agrega CHECK (stock >= 0) como última barrera contra la sobreventa.
+  stock          Int
+  active         Boolean         @default(true)
+  categoryId     String          @db.Uuid
+  category       Category        @relation(fields: [categoryId], references: [id])
+  updatedAt      DateTime        @updatedAt
+  orderItems     OrderItem[]
+  stockMovements StockMovement[]
+
+  @@index([name, id])
+}
+
+model Customer {
+  id     String  @id @default(uuid()) @db.Uuid
+  name   String  @unique
+  taxId  String  @unique
+  orders Order[]
+}
+
+model Order {
+  /// Lo genera el teléfono. Es la clave de idempotencia al reintentar.
+  id              String          @id @db.Uuid
+  number          Int             @unique @default(autoincrement())
+  /// Huella del contenido, para detectar un id reutilizado con otro pedido.
+  requestHash     String
+  sellerId        String          @db.Uuid
+  seller          User            @relation(fields: [sellerId], references: [id])
+  customerId      String          @db.Uuid
+  customer        Customer        @relation(fields: [customerId], references: [id])
+  status          OrderStatus     @default(PENDING)
+  subtotalCents   Int
+  taxCents        Int
+  totalCents      Int
+  /// Cuándo lo capturó el vendedor, quizá sin conexión.
+  placedAt        DateTime
+  /// Cuándo llegó al servidor.
+  createdAt       DateTime        @default(now())
+  items           OrderItem[]
+  stockMovements  StockMovement[]
+
+  @@index([sellerId, createdAt, id])
+}
+
+model OrderItem {
+  id             String  @id @default(uuid()) @db.Uuid
+  orderId        String  @db.Uuid
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String  @db.Uuid
+  product        Product @relation(fields: [productId], references: [id])
+  quantity       Int
+  unitPriceCents Int
+  taxRateBps     Int
+
+  @@unique([orderId, productId])
+}
+
+/// Bitácora de inventario: cada cambio de existencias deja rastro.
+model StockMovement {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id])
+  delta     Int
+  orderId   String?  @db.Uuid
+  order     Order?   @relation(fields: [orderId], references: [id])
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([productId, createdAt])
+}
