@@ -27,7 +27,7 @@ export function useServices(): AppServices {
 async function bootstrap(): Promise<{ services: AppServices; cache: PersistentCache }> {
   const db: SqlDatabase = await openDatabaseAsync('orderflow.db');
   const cache = createCache();
-  const client = createApolloClient(cache, getApiUrl());
+  const client = createApolloClient(cache, getApiUrl);
   const services = await createAppServices({
     db,
     kv: createKvStore(db),

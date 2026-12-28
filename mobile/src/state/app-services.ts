@@ -13,6 +13,7 @@ import { prepareDatabase, type SqlDatabase } from '@/storage/sql-database';
 import { SyncCoordinator } from '@/sync/sync-coordinator';
 import { drainOutbox } from '@/sync/sync-engine';
 import { CartStore } from './cart-store';
+import { createServerAddress } from './server-address';
 import { createStore } from './store';
 
 interface Dependencies {
@@ -36,6 +37,7 @@ function cachedImageUrls(client: ApolloClient): string[] {
 export async function createAppServices({ db, kv, cache, client, api, sessionStorage, pushService, prefetchImages, newId }: Dependencies) {
   await prepareDatabase(db);
   await cache.restoreFrom(kv);
+  const server = await createServerAddress(kv);
 
   const session = createStore<Session | null>(null);
   const outbox = new OutboxStore(db);
@@ -71,6 +73,7 @@ export async function createAppServices({ db, kv, cache, client, api, sessionSto
 
   return {
     client,
+    server,
     session,
     outbox,
     cart,

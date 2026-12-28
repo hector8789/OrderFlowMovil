@@ -38,6 +38,6 @@ export function createCache(): PersistentCache {
   });
 }
 
-export function createApolloClient(cache: PersistentCache, uri: string): ApolloClient {
-  return new ApolloClient({ cache, link: new HttpLink({ uri, fetch: fetchWithTimeout }) });
+export function createApolloClient(cache: PersistentCache, getUrl: () => string): ApolloClient {
+  return new ApolloClient({ cache, link: new HttpLink({ uri: getUrl, fetch: fetchWithTimeout }) });
 }

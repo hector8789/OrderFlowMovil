@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { isApiUrlFixed } from '@/apollo/api-url';
 import { classifyError } from '@/apollo/sales-api';
 import { useServices } from '@/state/app-provider';
 import { Button } from '@/ui/button';
+import { ServerField } from '@/ui/server-field';
 import { colors, radius, space, TOUCH_SIZE } from '@/ui/theme';
 
 function loginErrorMessage(error: unknown): string {
@@ -19,7 +21,7 @@ function loginErrorMessage(error: unknown): string {
 }
 
 export default function LoginScreen() {
-  const { signIn } = useServices();
+  const { signIn, server } = useServices();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -75,6 +77,7 @@ export default function LoginScreen() {
           </Text>
         )}
         <Button label="Entrar" onPress={() => void submit()} disabled={!complete} loading={submitting} />
+        {!isApiUrlFixed && <ServerField server={server} />}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
