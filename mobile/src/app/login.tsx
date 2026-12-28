@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { isApiUrlFixed } from '@/apollo/api-url';
+import { getApiUrl, isApiUrlFixed } from '@/apollo/api-url';
 import { classifyError } from '@/apollo/sales-api';
 import { useServices } from '@/state/app-provider';
 import { Button } from '@/ui/button';
-import { ServerField } from '@/ui/server-field';
+import { ServerForm } from '@/ui/server-form';
 import { colors, radius, space, TOUCH_SIZE } from '@/ui/theme';
 
 function loginErrorMessage(error: unknown): string {
@@ -14,7 +14,7 @@ function loginErrorMessage(error: unknown): string {
     case 'unauthenticated':
       return 'Correo o contraseña incorrectos.';
     case 'unreachable':
-      return 'No hay conexión con el servidor. La primera entrada necesita internet.';
+      return `No hay respuesta de ${getApiUrl()}. La primera entrada necesita conexión con el servidor.`;
     default:
       return failure.message;
   }
@@ -26,6 +26,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingServer, setEditingServer] = useState(false);
   const complete = email.trim() !== '' && password !== '';
 
   async function submit() {
@@ -38,6 +39,17 @@ export default function LoginScreen() {
       setError(loginErrorMessage(cause));
       setSubmitting(false);
     }
+  }
+
+  // En lugar del formulario de entrada: con el teclado abierto no caben los dos.
+  if (editingServer) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.content}>
+          <ServerForm server={server} onClose={() => setEditingServer(false)} />
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
   }
 
   return (
@@ -77,7 +89,9 @@ export default function LoginScreen() {
           </Text>
         )}
         <Button label="Entrar" onPress={() => void submit()} disabled={!complete} loading={submitting} />
-        {!isApiUrlFixed && <ServerField server={server} />}
+        {!isApiUrlFixed && (
+          <Button label="Cambiar servidor" variant="secondary" disabled={submitting} onPress={() => setEditingServer(true)} />
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

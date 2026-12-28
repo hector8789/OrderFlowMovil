@@ -5,30 +5,21 @@ import { useStore } from '@/state/store';
 import { Button } from './button';
 import { colors, radius, space, TOUCH_SIZE } from './theme';
 
-export function ServerField({ server }: { server: ServerAddress }) {
+export function ServerForm({ server, onClose }: { server: ServerAddress; onClose: () => void }) {
   const address = useStore(server);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (draft === null) {
-    return (
-      <View style={styles.box}>
-        <Text style={styles.hint}>Servidor: {address}</Text>
-        <Button label="Cambiar servidor" variant="secondary" onPress={() => setDraft('')} />
-      </View>
-    );
-  }
-
-  async function save(input: string) {
+  async function save() {
+    if (draft.trim() === '' || checking) return;
     setChecking(true);
     setError(null);
     try {
-      await server.change(input);
-      setDraft(null);
+      await server.change(draft);
+      onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo cambiar el servidor.');
-    } finally {
       setChecking(false);
     }
   }
@@ -43,27 +34,20 @@ export function ServerField({ server }: { server: ServerAddress }) {
         autoFocus
         keyboardType="url"
         onChangeText={setDraft}
-        onSubmitEditing={() => void save(draft)}
+        onSubmitEditing={() => void save()}
         placeholder="192.168.1.20"
         placeholderTextColor={colors.textMuted}
         style={styles.input}
         value={draft}
       />
+      <Text style={styles.hint}>Ahora se usa {address}</Text>
       {error && (
         <Text style={styles.error} accessibilityLiveRegion="assertive">
           {error}
         </Text>
       )}
-      <Button label="Conectar" disabled={draft.trim() === ''} loading={checking} onPress={() => void save(draft)} />
-      <Button
-        label="Cancelar"
-        variant="secondary"
-        disabled={checking}
-        onPress={() => {
-          setDraft(null);
-          setError(null);
-        }}
-      />
+      <Button label="Conectar" disabled={draft.trim() === ''} loading={checking} onPress={() => void save()} />
+      <Button label="Cancelar" variant="secondary" disabled={checking} onPress={onClose} />
     </View>
   );
 }
